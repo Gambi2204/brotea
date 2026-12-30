@@ -1,8 +1,15 @@
 # Brotea
 
-Finanzas personales en soles. Anotas lo que entra y lo que sale, lo clasificas con un toque y cada meta de ahorro es una planta que crece con lo que separas.
+Finanzas personales en soles. Tus gastos llegan desde los avisos del banco, los clasificas con un toque y cada meta de ahorro es una planta que crece con lo que separas.
 
-> Versión inicial, todavía sin una instalación pública.
+**[Pruébala en brotea.gambi2204.workers.dev](https://brotea.gambi2204.workers.dev)**: elige "Probar con datos de ejemplo". No pide registro y nada sale de tu navegador.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="capturas/jardin-noche.png">
+  <img src="capturas/jardin.png" alt="Jardín de Brotea: cuatro metas de ahorro dibujadas como plantas frente a unos nevados, con el resumen del mes debajo">
+</picture>
+
+> Versión inicial. El ingreso con Google todavía está en pruebas y no está abierto al público.
 
 ## Qué hace
 
@@ -12,9 +19,15 @@ Finanzas personales en soles. Anotas lo que entra y lo que sale, lo clasificas c
 - **Niveles:** la experiencia ganada no se pierde, aunque retires dinero de una meta.
 - **Entre mis cuentas:** pasar dinero de un banco a otro no cuenta como gasto ni ingreso.
 
+<p>
+  <img src="capturas/gasto.png" width="32%" alt="Un gasto por clasificar, en rojo, con las categorías para elegir">
+  <img src="capturas/ingreso.png" width="32%" alt="Un ingreso por clasificar, en verde">
+  <img src="capturas/repetido.png" width="32%" alt="Brotea pregunta si dos movimientos del mismo monto son el mismo pago">
+</p>
+
 ## Probarlo en tu computadora
 
-Necesitas Node.js 22 o superior.
+Necesitas Node.js 22.19 o superior.
 
 ```bash
 npm install
@@ -49,7 +62,7 @@ Un script en el Gmail de cada persona (`correo/Codigo.gs`) busca cada 10 minutos
 - Si el banco avisa dos veces del mismo pago, queda uno. Si hay duda, pregunta.
 - Los consumos en dólares entran con un cambio de referencia y quedan pendientes para corregir el monto.
 
-¿Tu banco no está o cambió su formato? Agrega el caso en `src/compartido/avisos.ts` con una prueba en `pruebas/avisos.test.ts`. Usa siempre nombres, montos y números inventados.
+¿Tu banco no está o cambió su formato? La [guía para colaborar](CONTRIBUTING.md) explica cómo agregarlo.
 
 ## Cómo está hecho
 
@@ -69,6 +82,10 @@ El dinero se guarda en céntimos enteros. La demostración ejecuta la misma API 
 ```bash
 npm test
 ```
+
+## Colaborar
+
+Lee la [guía](CONTRIBUTING.md) o abre un [issue](https://github.com/Gambi2204/brotea/issues). **Nunca publiques un correo real del banco**: usa siempre datos inventados.
 
 ## Licencia
 
