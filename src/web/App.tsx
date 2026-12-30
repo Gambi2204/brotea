@@ -150,7 +150,7 @@ export function App({ pedir, reiniciar, salir }: { pedir: Pedir; reiniciar?: () 
   return (
     <>
       <header className="cabecera"><div className="ancho">
-        <a href="#inicio" className="marca">Brote</a>
+        <a href="#inicio" className="marca">Brotea</a>
         <nav aria-label="Secciones">{VISTAS.map(([v, texto, d]) => (
           <a key={v} href={`#${v}`} aria-current={v === vista ? 'page' : undefined}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={d} /></svg>{texto}{v === 'clasificar' && faltan > 0 && <em>{faltan}</em>}</a>
         ))}</nav>

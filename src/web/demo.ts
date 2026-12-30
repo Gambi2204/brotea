@@ -5,7 +5,7 @@ import { crearApi } from '../servidor/api';
 import { AlmacenMemoria, datosVacios, type Datos } from '../servidor/almacenMemoria';
 import type { Pedir } from './cliente';
 
-const LLAVE = 'brote-demo-1';
+const LLAVE = 'brotea-demo-1';
 
 function ejemplo(hoy: string): Datos {
   const d = datosVacios();

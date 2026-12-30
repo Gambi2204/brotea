@@ -1,14 +1,14 @@
 {
-  "name": "brote",
+  "name": "brotea",
   "version": "0.1.0",
   "description": "Finanzas personales en soles: clasifica con un toque y mira crecer tus metas.",
   "scripts": {
-    "dev": "npm run build && wrangler d1 migrations apply brote --local && wrangler dev",
+    "dev": "npm run build && wrangler d1 migrations apply brotea --local && wrangler dev",
     "pantallas": "vite --mode demo",
     "build": "tsc && vite build",
     "demo": "vite build --mode demo",
     "test": "vitest run",
-    "desplegar": "npm run build && wrangler d1 migrations apply brote --remote && wrangler deploy"
+    "desplegar": "npm run build && wrangler d1 migrations apply brotea --remote && wrangler deploy"
   },
   "dependencies": {
     "@fontsource-variable/figtree": "^6.0.1",

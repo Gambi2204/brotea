@@ -143,7 +143,7 @@ export function DetalleMeta({ meta: m, hoy, ejecutar, cerrar, editar }: { meta: 
         <Lados nombre="Acción" valor={accion} cambiar={setAccion} opciones={[['aportar', 'Aportar'], ['retirar', 'Retirar']]} />
         <div className="junto"><Monto valor={monto} cambiar={setMonto} /><button className="boton" disabled={ocupado}>{accion === 'aportar' ? 'Aportar' : 'Retirar'}</button></div>
         {error}
-        <p className="nota">Brote lleva la cuenta. El dinero sigue en tu banco: muévelo tú a donde lo guardas.</p>
+        <p className="nota">Brotea lleva la cuenta. El dinero sigue en tu banco: muévelo tú a donde lo guardas.</p>
       </form>
       {m.aportes.length > 0 && <ul className="historial">{m.aportes.slice(0, 6).map((a) => (
         <li key={a.id}><span>{fechaCorta(a.fecha, hoy)}</span><b className={a.centimos > 0 ? 'mas-plata' : ''}>{a.centimos > 0 ? '+' : ''}{dinero(a.centimos)}</b></li>
