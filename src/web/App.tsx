@@ -4,11 +4,12 @@ import { DialogoCorreo } from './Correo';
 import { Cuentas, FormCuenta } from './Cuentas';
 import { ErrorPedido, enviar, type Pedir } from './cliente';
 import { DetalleMeta, Dialogo, FormMeta, FormMovimiento, type Ejecutar } from './Dialogos';
+import { DialogoInvitar, type Invitacion } from './Invitar';
 import { Jardin } from './Jardin';
 import { fechaCorta, nombreMes } from './texto';
 
 type Vista = 'inicio' | 'clasificar' | 'movimientos';
-type Ventana = { tipo: 'movimiento'; id?: string } | { tipo: 'meta'; id: string } | { tipo: 'editar-meta'; id?: string } | { tipo: 'progreso' } | { tipo: 'correo' } | { tipo: 'cuenta'; id?: string; vez?: number } | null;
+type Ventana = { tipo: 'movimiento'; id?: string } | { tipo: 'meta'; id: string } | { tipo: 'editar-meta'; id?: string } | { tipo: 'progreso' } | { tipo: 'correo' } | { tipo: 'invitar' } | { tipo: 'cuenta'; id?: string; vez?: number } | null;
 interface Aviso { texto: string; deshacer?: () => void; fiesta?: boolean }
 
 const VISTAS: [Vista, string, string][] = [
@@ -119,7 +120,12 @@ export function App({ pedir, reiniciar, traerCorreos, salir }: { traerCorreos?: 
   const [vista, setVista] = useState(vistaActual);
   const [ventana, setVentana] = useState<Ventana>(null);
   const [aviso, setAviso] = useState<Aviso | null>(null);
+  const [invitacion, setInvitacion] = useState<Invitacion | null>(null);
   const turno = useRef(0);
+  // La demostración corre sin servidor: ahí no hay a quién invitar.
+  useEffect(() => {
+    if (!reiniciar) fetch('/auth/invitacion').then((r) => (r.ok ? r.json() : null)).then((i) => setInvitacion(i as Invitacion | null), () => {});
+  }, []);
 
   const cargar = useCallback(async () => {
     const mio = ++turno.current;
@@ -215,7 +221,7 @@ export function App({ pedir, reiniciar, traerCorreos, salir }: { traerCorreos?: 
         </div>}
         <p className="ancho pie">{reiniciar
           ? <>Datos de ejemplo, guardados solo en este navegador. <button className="enlace" onClick={() => { reiniciar(); setMes(undefined); void cargar(); setAviso({ texto: 'Datos de ejemplo restaurados' }); }}>Empezar de nuevo</button></>
-          : <>Hola, {e.usuario.nombre}.</>}</p>
+          : <>Hola, {e.usuario.nombre}. {invitacion?.organiza && <button className="enlace" onClick={() => setVentana({ tipo: 'invitar' })}>Invitar amigos</button>}</>}</p>
       </main>
 
       {ventana?.tipo === 'movimiento' && (!id || movimiento) && <FormMovimiento actual={movimiento} cuentas={e.cuentas} hoy={e.hoy} ejecutar={ejecutar} cerrar={cerrar} borrar={borrarMovimiento} />}
@@ -223,6 +229,7 @@ export function App({ pedir, reiniciar, traerCorreos, salir }: { traerCorreos?: 
       {ventana?.tipo === 'editar-meta' && <FormMeta key={id ?? 'nueva'} actual={meta} ejecutar={ejecutar} cerrar={cerrar} />}
       {ventana?.tipo === 'cuenta' && (!id || cuenta) && <FormCuenta key={id ?? `nueva-${ventana.vez ?? 0}`} actual={cuenta} cuentas={e.cuentas} ejecutar={ejecutar} cerrar={cerrar} otra={() => setVentana({ tipo: 'cuenta', vez: (ventana.vez ?? 0) + 1 })} />}
       {ventana?.tipo === 'correo' && <DialogoCorreo cerrar={() => { cerrar(); void cargar(); }} probar={probarCorreos} />}
+      {ventana?.tipo === 'invitar' && invitacion && <DialogoInvitar inicial={invitacion} cambiar={setInvitacion} cerrar={cerrar} />}
       {ventana?.tipo === 'progreso' && <Dialogo titulo={`Nivel ${n.nivel}`} cerrar={cerrar}>
         <div className="barra"><i style={{ width: `${((n.xp - n.desde) / (n.hasta - n.desde)) * 100}%` }} /></div>
         <p>Te faltan {n.hasta - n.xp} de experiencia para el nivel {n.nivel + 1}. Lo que ganas no se pierde, aunque retires dinero de una meta.</p>

@@ -3,6 +3,7 @@ import { hoyEnLima } from '../compartido/dominio';
 import { AlmacenD1 } from './almacenD1';
 import { crearApi } from './api';
 import { conectar, desconectar, recibirAvisos, verConexion } from './correo';
+import { crearInvitacion, quitarInvitacion, verInvitacion } from './invitacion';
 import { borrarCuenta, formasDeIngreso, ingresoLocal, irAGoogle, salir, usuarioDe, volverDeGoogle, type Entorno } from './sesion';
 
 const app = new Hono<{ Bindings: Entorno }>();
@@ -27,6 +28,9 @@ app.delete('/auth/cuenta', borrarCuenta);
 app.get('/auth/correo', verConexion);
 app.post('/auth/correo', conectar);
 app.delete('/auth/correo', desconectar);
+app.get('/auth/invitacion', verInvitacion);
+app.post('/auth/invitacion', crearInvitacion);
+app.delete('/auth/invitacion', quitarInvitacion);
 
 app.route('/api', crearApi({
   hoy: hoyEnLima,

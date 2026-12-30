@@ -27,6 +27,13 @@ export async function usuarioDe(c: C): Promise<{ id: string; nombre: string } | 
     .bind(await sha256(token), Date.now()).first();
 }
 
+/** Quien ya tiene cuenta siempre entra. Para crear una hace falta la invitación vigente, salvo la primera de todas. */
+async function puedeEntrar(c: C, sub: string, invitacion: string | undefined) {
+  const r = await c.env.BD.prepare(`SELECT EXISTS (SELECT 1 FROM usuario WHERE google_sub = ?1) OR NOT EXISTS (SELECT 1 FROM usuario)
+    OR EXISTS (SELECT 1 FROM invitacion WHERE codigo = ?2) AS puede`).bind(sub, invitacion ?? '').first<number>('puede');
+  return Boolean(r);
+}
+
 async function abrirSesion(c: C, p: PerfilGoogle) {
   const nombre = (p.name ?? p.email.split('@')[0] ?? '').slice(0, 60);
   const id = await c.env.BD.prepare(`INSERT INTO usuario (id, google_sub, correo, nombre, creado) VALUES (?, ?, ?, ?, ?)
@@ -53,7 +60,8 @@ const destino = (c: C) => `${new URL(c.req.url).origin}/auth/google/vuelta`;
 export async function irAGoogle(c: C) {
   if (!formasDeIngreso(c).google) return c.notFound();
   const estado = azar(), verificador = azar();
-  setCookie(c, 'ingreso', `${estado}.${verificador}`, opciones(c, 600));
+  const invitacion = /^[\w-]{43}$/.exec(c.req.query('invitacion') ?? '')?.[0] ?? '';
+  setCookie(c, 'ingreso', `${estado}.${verificador}.${invitacion}`, opciones(c, 600));
   return c.redirect(`https://accounts.google.com/o/oauth2/v2/auth?${new URLSearchParams({
     client_id: c.env.GOOGLE_CLIENT_ID!, redirect_uri: destino(c), response_type: 'code', scope: 'openid email profile',
     state: estado, code_challenge: await sha256(verificador), code_challenge_method: 'S256', prompt: 'select_account',
@@ -61,10 +69,11 @@ export async function irAGoogle(c: C) {
 }
 
 export async function volverDeGoogle(c: C) {
-  const [estado, verificador] = (getCookie(c, 'ingreso') ?? '').split('.');
+  const [estado, verificador, invitacion] = (getCookie(c, 'ingreso') ?? '').split('.');
+  const fallo = `/?ingreso=fallo${invitacion ? `&invitacion=${invitacion}` : ''}`;
   deleteCookie(c, 'ingreso', { path: '/' });
   const codigo = c.req.query('code');
-  if (!formasDeIngreso(c).google || !codigo || !estado || !verificador || c.req.query('state') !== estado) return c.redirect('/?ingreso=fallo');
+  if (!formasDeIngreso(c).google || !codigo || !estado || !verificador || c.req.query('state') !== estado) return c.redirect(fallo);
   const r = await fetch('https://oauth2.googleapis.com/token', {
     method: 'POST',
     body: new URLSearchParams({
@@ -72,11 +81,13 @@ export async function volverDeGoogle(c: C) {
       code_verifier: verificador, grant_type: 'authorization_code', redirect_uri: destino(c),
     }),
   });
-  if (!r.ok) return c.redirect('/?ingreso=fallo');
+  if (!r.ok) return c.redirect(fallo);
   const { access_token } = await r.json<{ access_token: string }>();
   const perfil = await fetch('https://openidconnect.googleapis.com/v1/userinfo', { headers: { Authorization: `Bearer ${access_token}` } });
-  if (!perfil.ok) return c.redirect('/?ingreso=fallo');
-  await abrirSesion(c, await perfil.json<PerfilGoogle>());
+  if (!perfil.ok) return c.redirect(fallo);
+  const p = await perfil.json<PerfilGoogle>();
+  if (!(await puedeEntrar(c, p.sub, invitacion))) return c.redirect('/?ingreso=invitacion');
+  await abrirSesion(c, p);
   return c.redirect('/');
 }
 

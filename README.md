@@ -9,7 +9,7 @@ Finanzas personales en soles. Tus gastos llegan desde los avisos del banco, los 
   <img src="capturas/jardin.png" alt="Jardín de Brotea: cuatro metas de ahorro dibujadas como plantas frente a unos nevados, con el resumen del mes debajo">
 </picture>
 
-> Versión inicial. El ingreso con Google todavía está en pruebas y no está abierto al público.
+> Versión inicial. Por ahora, para crear una cuenta hace falta una invitación. Los datos de ejemplo están abiertos a todos.
 
 ## Qué hace
 
@@ -53,6 +53,7 @@ Entra a http://localhost:8787 y elige "Entrar en modo local".
 3. En Google Cloud, crea un cliente OAuth de tipo "Aplicación web" con `https://TU-DOMINIO/auth/google/vuelta` como URI de redirección.
 4. Guarda sus datos con `npx wrangler secret put GOOGLE_CLIENT_ID` y `npx wrangler secret put GOOGLE_CLIENT_SECRET`.
 5. Publica con `npm run desplegar`.
+6. Entra tú antes que nadie: la primera cuenta es la que puede invitar a otras personas, desde "Invitar amigos".
 
 ## Avisos del banco
 

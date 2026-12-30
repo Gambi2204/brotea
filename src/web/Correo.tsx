@@ -5,12 +5,12 @@ import { Dialogo } from './Dialogos';
 
 interface Conexion { conectado: boolean; titular: string; ultimo: string | null }
 
-function Copiar({ texto, children }: { texto: string; children: string }) {
+export function Copiar({ texto, children, principal }: { texto: string; children: string; principal?: boolean }) {
   const [estado, setEstado] = useState('');
   const copiar = async () => {
     try { await navigator.clipboard.writeText(texto); setEstado('Copiado'); } catch { setEstado('No se pudo copiar'); }
   };
-  return <button type="button" className="boton claro" onClick={copiar}>{estado || children}</button>;
+  return <button type="button" className={principal ? 'boton' : 'boton claro'} onClick={copiar}>{estado || children}</button>;
 }
 
 export function DialogoCorreo({ cerrar, probar }: { cerrar: () => void; probar?: () => Promise<unknown> }) {
