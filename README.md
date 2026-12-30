@@ -56,3 +56,7 @@ El dinero se guarda en céntimos enteros. La demostración ejecuta la misma API 
 ```bash
 npm test
 ```
+
+## Licencia
+
+[MIT](LICENSE)
