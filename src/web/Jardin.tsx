@@ -3,7 +3,7 @@ import { Planta } from './Planta';
 
 const Paisaje = () => (
   <svg className="paisaje" viewBox="0 0 1200 400" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
-    <circle cx="905" cy="104" r="44" className="astro" />
+    <circle cx="474" cy="172" r="42" className="astro" />
     <path className="nevado" d="M0 262L96 196L150 218L268 104L330 164L372 142L470 236L560 178L640 222L770 92L838 160L884 128L1010 232L1096 176L1200 246V400H0Z" />
     <path className="nieve" d="M268 104L330 164L304 160L288 180L268 156L250 172L226 145ZM770 92L838 160L808 156L790 182L768 152L748 170L722 138Z" />
     <path className="cerro" d="M0 300C120 236 210 262 330 286C470 314 540 226 690 246C840 266 900 306 1010 270C1090 244 1150 250 1200 262V400H0Z" />
