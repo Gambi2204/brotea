@@ -2,7 +2,7 @@
   color-scheme: light dark;
   --fondo: light-dark(#fff, #101a1c); --alto: light-dark(#fff, #18262a); --tinta: light-dark(#17251f, #eaf2ec); --suave: light-dark(#53645b, #a3b5ab);
   --linea: light-dark(#dfe6e1, #2a3b3f); --campo: light-dark(#f1f5f1, #1f3035);
-  --verde: light-dark(#1f6b42, #7fd09a); --sobre-verde: light-dark(#fff, #0d2116); --cantuta: light-dark(#c21f5b, #ff7fa8); --oro: #f5b92e;
+  --verde: light-dark(#1f6b42, #7fd09a); --sobre-verde: light-dark(#fff, #0d2116); --cantuta: light-dark(#c21f5b, #ff7fa8); --oro: #f5b92e; --rojo: light-dark(#c62828, #ff8a80);
   --cielo: light-dark(#8fd0e6, #16283f); --cielo2: light-dark(#d9f0f2, #2c4a63); --nevado: light-dark(#7fa9be, #2f4b66); --nieve: light-dark(#fff, #c9dcea);
   --cerro: light-dark(#6fa06a, #21473a); --anden: light-dark(#5c8d58, #2c5a49); --tierra: light-dark(#5b3a29, #2b1c16); --astro: light-dark(#ffd45c, #f3ecd2);
 }
@@ -23,7 +23,7 @@ b { font-weight: 650 } dd, .mov b, .historial b, .categorias b { font-variant-nu
 .enlace { color: var(--verde); font-weight: 650; text-decoration: underline; text-underline-offset: 3px; padding: 10px 0; display: inline-block }
 .icono { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 12px } .icono:hover:enabled { background: var(--campo) }
 .error { color: var(--cantuta); font-weight: 600 } .nota { color: var(--suave); font-size: 14px; margin: 10px 0 0 }
-.mas-plata { color: var(--verde) } .falta { color: var(--cantuta) }
+.mas-plata, .entra { color: var(--verde) } .sale { color: var(--rojo) } .falta { color: var(--cantuta) }
 .barra { display: block; height: 8px; border-radius: 9px; background: var(--linea); overflow: hidden } .barra i { display: block; height: 100%; border-radius: 9px; background: var(--oro); transition: width .6s }
 
 .cabecera { background: var(--fondo); position: sticky; top: 0; z-index: 3 }
@@ -36,8 +36,10 @@ nav em { font-style: normal; font-size: 13px; background: var(--cantuta); color:
 .nivel { display: grid; gap: 5px; width: 104px; padding: 8px 0; font-weight: 600; text-align: start }
 
 .jardin { position: relative; background: linear-gradient(var(--cielo), var(--cielo2) 62%); overflow: hidden }
-.paisaje { position: absolute; inset: 0 0 84px; width: 100%; height: calc(100% - 84px) }
-.astro { fill: var(--astro) } .nevado { fill: var(--nevado) } .nieve { fill: var(--nieve) } .cerro { fill: var(--cerro) } .anden { fill: none; stroke: var(--anden); stroke-width: 7; stroke-linecap: round }
+/* Se estira a lo ancho sin recortar las cumbres; en pantallas angostas conserva su proporción. */
+.paisaje { position: absolute; top: 0; left: 50%; translate: -50%; height: calc(100% - 84px); aspect-ratio: 3; min-width: 100% }
+.paisaje .astro, .paisaje .anden { vector-effect: non-scaling-stroke }
+.astro { stroke: var(--astro); stroke-width: 84; stroke-linecap: round } .nevado { fill: var(--nevado) } .nieve { fill: var(--nieve) } .cerro { fill: var(--cerro) } .anden { fill: none; stroke: var(--anden); stroke-width: 7; stroke-linecap: round }
 .tierra { position: absolute; inset: auto 0 0; height: 104px; background: var(--tierra); border-top: 12px solid light-dark(#3f7d45, #2f6a4c) }
 .macetas { position: relative; display: flex; width: 100%; overflow-x: auto; scroll-snap-type: x proximity; padding: 56px max(12px, calc((100% - 1120px) / 2)) 14px; scrollbar-width: none }
 .macetas li { flex: 1 0 clamp(142px, 19%, 210px); scroll-snap-align: center }

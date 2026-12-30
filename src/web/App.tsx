@@ -61,8 +61,8 @@ function Clasificar({ e, ejecutar, abrir, resolver, traer }: { resolver: (d: Dud
   return (
     <div className="clasificar">
       <section className="tarjeta" aria-live="polite">
-        <h1>{m.sentido === 'sale' ? '¿En qué se fue?' : '¿De dónde vino?'}</h1>
-        <p className="grande">{dinero(m.centimos)}</p>
+        <h1 className={m.sentido}>{m.sentido === 'sale' ? '¿En qué se fue?' : '¿De dónde vino?'}</h1>
+        <p className={`grande ${m.sentido}`}>{dinero(m.centimos)}</p>
         <p><b>{tituloDe(m)}</b><br />{fechaCorta(m.fecha, e.hoy)}{m.origen !== 'manual' && `, por ${m.origen}`}</p>
         <div className="opciones">{Object.entries(CATEGORIAS[m.sentido]).map(([k, v]) => <button key={k} disabled={ocupado} onClick={() => elegir(k)}>{v}</button>)}</div>
         {m.clave && <label className="casilla"><input id="recordar" type="checkbox" checked={recordar} onChange={(x) => setRecordar(x.target.checked)} />
