@@ -90,8 +90,8 @@ export function crearApi({ persona, hoy }: Opciones) {
     const { nombre, almacen: a } = c.get('persona');
     const mes = c.req.query('mes') ?? hoy().slice(0, 7);
     if (!fechaValida(`${mes}-01`)) throw new ErrorApi(400, 'El mes no es válido');
-    const [movimientos, pendientes, metas, aportes, logros] = await Promise.all([
-      a.movimientosDelMes(mes), a.pendientes(), a.metas(), a.aportes(), a.logros(),
+    const [movimientos, pendientes, dudosos, metas, aportes, logros] = await Promise.all([
+      a.movimientosDelMes(mes), a.pendientes(), a.dudosos(), a.metas(), a.aportes(), a.logros(),
     ]);
     const cuentan = movimientos.filter((m) => m.categoria !== PROPIA);
     const total = (s: Sentido) => cuentan.filter((m) => m.sentido === s).reduce((t, m) => t + m.centimos, 0);
@@ -101,7 +101,7 @@ export function crearApi({ persona, hoy }: Opciones) {
       suma.set(k, (suma.get(k) ?? 0) + m.centimos);
     }
     return c.json<Estado>({
-      usuario: { nombre }, mes, hoy: hoy(), movimientos, pendientes, logros,
+      usuario: { nombre }, mes, hoy: hoy(), movimientos, pendientes, dudosos, logros,
       resumen: {
         entra: total('entra'), sale: total('sale'),
         separado: aportes.filter((x) => x.fecha.startsWith(mes)).reduce((t, x) => t + x.centimos, 0),
@@ -118,7 +118,7 @@ export function crearApi({ persona, hoy }: Opciones) {
     noFuturo(d.fecha);
     const clave = claveDe(d.detalle);
     const categoria = d.categoria ?? (clave ? await a.regla(d.sentido, clave) : null);
-    const m: Movimiento = { ...d, clave, categoria, id: crypto.randomUUID(), origen: 'manual', creado: new Date().toISOString() };
+    const m: Movimiento = { ...d, clave, categoria, id: crypto.randomUUID(), origen: 'manual', creado: new Date().toISOString(), aviso: null, doble: null };
     await a.crearMovimiento(m);
     return c.json({ movimiento: m, logros: await premiarClasificacion(a) }, 201);
   });
@@ -146,6 +146,16 @@ export function crearApi({ persona, hoy }: Opciones) {
       otros = await a.clasificarPendientes(m.sentido, m.clave, d.categoria);
     }
     return c.json({ otros, logros: await premiarClasificacion(a) });
+  });
+
+  api.post('/movimientos/:id/doble', async (c) => {
+    const { almacen: a } = c.get('persona');
+    const { mismo } = await leer(c, z.object({ mismo: z.boolean() }));
+    const m = await buscarMovimiento(a, c.req.param('id'));
+    if (!m.doble) throw new ErrorApi(409, 'Eso ya se resolvió');
+    if (mismo) await a.borrarMovimiento(m.id);
+    else await a.cambiarMovimiento({ ...m, doble: null });
+    return c.json({});
   });
 
   api.post('/metas', async (c) => {

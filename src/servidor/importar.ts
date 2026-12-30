@@ -1,0 +1,45 @@
+import { adivinar, comparar, leerAviso, type Correo } from '../compartido/avisos';
+import { PROPIA, claveDe, sumarDias, type Movimiento } from '../compartido/dominio';
+import type { Almacen } from './almacen';
+
+export type Resultado = 'nuevo' | 'visto' | 'repetido' | 'ignorado' | 'desconocido';
+
+/** Convierte correos en movimientos. El texto del correo no se guarda. */
+export async function importar(a: Almacen, correos: Correo[], titular: string): Promise<{ id: string; resultado: Resultado }[]> {
+  const vistos = new Set(await a.correosVistos(correos.map((c) => c.id)));
+  const resultados: { id: string; resultado: Resultado }[] = [];
+  const leidos: { correo: string; movimiento: Movimiento }[] = [];
+
+  for (const c of [...correos].sort((x, y) => x.recibido - y.recibido)) {
+    if (vistos.has(c.id)) { resultados.push({ id: c.id, resultado: 'visto' }); continue; }
+    vistos.add(c.id);
+    const l = leerAviso(c, titular);
+    if (typeof l === 'string') { resultados.push({ id: c.id, resultado: l }); continue; }
+    leidos.push({ correo: c.id, movimiento: {
+      id: crypto.randomUUID(), sentido: l.sentido, centimos: l.centimos, fecha: l.fecha,
+      detalle: l.aproximado ? `${l.detalle} (en dólares, monto aproximado)` : l.detalle, clave: claveDe(l.detalle),
+      // Un monto aproximado se deja pendiente para que la persona lo revise.
+      categoria: l.propia ? PROPIA : l.aproximado ? null : adivinar(l.sentido, l.detalle),
+      origen: l.origen, creado: new Date(c.recibido).toISOString(), aviso: l.aviso, doble: null,
+    } });
+  }
+
+  const guardar: typeof leidos = [];
+  if (leidos.length) {
+    const fechas = leidos.map((x) => x.movimiento.fecha).sort();
+    const [reglas, cercanos] = await Promise.all([a.reglas(), a.movimientosEntre(sumarDias(fechas[0]!, -1), sumarDias(fechas.at(-1)!, 1))]);
+    const regla = new Map(reglas.map((r) => [`${r.sentido}:${r.clave}`, r.categoria]));
+    for (const { correo, movimiento: m } of leidos) {
+      if (m.categoria !== PROPIA && !m.detalle.endsWith('aproximado)')) m.categoria = regla.get(`${m.sentido}:${m.clave}`) ?? m.categoria;
+      const parecidos = cercanos.map((o) => ({ o, es: comparar(m, o) }));
+      if (parecidos.some((p) => p.es === 'mismo')) { resultados.push({ id: correo, resultado: 'repetido' }); continue; }
+      m.doble = parecidos.find((p) => p.es === 'quizas')?.o.id ?? null;
+      cercanos.push(m);
+      guardar.push({ correo, movimiento: m });
+      resultados.push({ id: correo, resultado: 'nuevo' });
+    }
+  }
+  // Los desconocidos no se marcan: si después se aprende su formato, se pueden volver a enviar.
+  await a.importar(resultados.filter((r) => ['nuevo', 'repetido', 'ignorado'].includes(r.resultado)).map((r) => r.id), guardar);
+  return resultados;
+}

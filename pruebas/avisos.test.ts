@@ -1,0 +1,106 @@
+import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
+import { describe, expect, it } from 'vitest';
+import { REMITENTES, comparar, leerAviso, mismaPersona, nombrar, type Leido } from '../src/compartido/avisos';
+
+// Todos los nombres, montos y números son inventados.
+const YO = 'Ana María Quispe Rojas';
+const RECIBIDO = Date.parse('2026-12-24T15:00:00Z');
+const leer = (de: string, cuerpo: string, recibido = RECIBIDO) => leerAviso({ id: 'x', de, asunto: '', cuerpo, recibido }, YO);
+const YAPE = 'YAPE Notificaciones <notificaciones@yape.pe>', BCP = 'notificaciones@notificacionesbcp.com.pe', BBVA = 'BBVA <procesos@bbva.com.pe>';
+
+describe('avisos', () => {
+  const casos: [string, string, string, Partial<Leido>][] = [
+    ['yapeo', YAPE, '*¡Acabas de yapear exitosamente!*\n\n*Monto de yapeo**\n\nS/ 1,450.00\n\nYapero ANA MARIA QUISPE R. Tu número de celular XXXXXXXXX000 Fecha y Hora de la operación 23 diciembre 2026 - 02:44 p. m. Nombre del Beneficiario ROSA FLORES T. Nº de operación 1000001',
+      { aviso: 'yape-yapeo', centimos: 145000, fecha: '2026-12-23', detalle: 'Rosa Flores T.', propia: false }],
+    ['servicio nuevo', YAPE, 'Hola, ANA ¡Tu pago fue realizado! Monto pagado S/ 41.37 Yapero(a) ANA Fecha y hora 23 Dic, 2026 - 09:01 am Nº de operación Yape 1 Detalle del servicio Empresa Bitel Servicio Postpago',
+      { aviso: 'yape-servicio', centimos: 4137, fecha: '2026-12-23', detalle: 'Bitel' }],
+    ['servicio antiguo', YAPE, '¡Tu servicio fue yapeado con éxito! Monto total S/ 16.43 Fecha y hora: 24 Dic, 2026 - 02:35 pm Empresa: PagoEfectivo\n\nServicio: PagoEfectivo Soles',
+      { centimos: 1643, detalle: 'PagoEfectivo', fecha: '2026-12-24' }],
+    ['pago en comercio', YAPE, '¡Tu pago en PEDIDOS YA\n fue exitoso! Monto total S/27.31 Fecha y hora: 23 diciembre 2026 - 09:03 p. m.', { centimos: 2731, detalle: 'Pedidos Ya' }],
+    ['consumo BCP', BCP, '| Realizaste un consumo de *S/ 19.37* con tu *Tarjeta de Débito BCP* en *IZI*BODEGA ROSITA*0000001.* | Fecha y hora | *24 de diciembre de 2026 - 02:29 PM* |\n| Empresa | *IZI*BODEGA ROSITA*0000001* |\n| Número de operación | *1* |',
+      { aviso: 'bcp-consumo', centimos: 1937, fecha: '2026-12-24', detalle: 'Bodega Rosita' }],
+    ['consumo BCP por plin propio', BCP, 'Realizaste un consumo de S/ 16.21 con tu Tarjeta Fecha y hora 24 de diciembre de 2026 - 02:29 PM Empresa PLIN-ANA MARIA QUISP Número de operación 1', { detalle: 'Ana Maria Quisp', propia: true }],
+    ['yapeo recibido', BCP, 'Recibiste un *yapeo de S/ 23.47* de Luis Mamani. Fecha y hora | *24 de diciembre de 2026 - 09:51 AM* | Enviado por | *Luis Mamani Soto* | | *¿No reconoces', { sentido: 'entra', centimos: 2347, detalle: 'Luis Mamani Soto', propia: false }],
+    ['wardadito', BCP, 'Realizaste un retiro de S/ 50.00 en tu wardadito Viaje . Fecha y hora 24 de diciembre de 2026 - 11:05:19 Origen Wardadito Viaje Destino AHOR.', { sentido: 'entra', propia: true, detalle: 'Retiro de Wardadito Viaje' }],
+    ['transferencia BCP', BCP, 'Realizaste una transferencia de *S/ 1,234.00* desde tu *Clasica.* Operación realizada *Transferencia a terceros BCP* Fecha y hora *23 de Diciembre de 2026 - 11:39 AM* Enviado a *Mamani Luis A.*\n**** 0000 Enviado a **\n**** 0000 Número de operación *1*',
+      { centimos: 123400, detalle: 'Mamani Luis A.', fecha: '2026-12-23', propia: false }],
+    ['transferencia propia en dólares', BCP, 'Realizaste una transferencia de $ 52.00 desde tu Cuenta digital. Tipo de cambio S/ 3.5000 Total cobrado al tipo de cambio S/ 182.00 Operación realizada Transferencia entre mis cuentas Fecha y hora 23 de Noviembre de 2026', { centimos: 18200, propia: true, aproximado: false }],
+    ['transferencia en dólares', BCP, 'Realizaste una transferencia de $ 120.00 desde tu Clasica. Enviado a | *Luis Mamani S.* **** 0000 | Número de operación', { centimos: 47400, aproximado: true, detalle: 'Luis Mamani S.' }],
+    ['plineo', BBVA, '| Plineaste S/ 53.00 a Luis J Mamani S | |\n| Detalles de tu plineo | Fecha y hora: | 24 de diciembre, 2026 00:21 |', { aviso: 'bbva-plin', centimos: 5300, detalle: 'Luis J Mamani S', propia: false }],
+    ['plineo sin decimales a mi yape', BBVA, 'Plineaste S/ 20 a Ana M Quispe R Detalles de tu plineo Destino: Yape', { centimos: 2000, propia: true, fecha: '2026-12-24' }],
+    ['consumo BBVA', BBVA, 'Has realizado el siguiente consumo: | Comercio: TAMBO CENTRO-C9 | | Monto: 9.43 | Moneda: PEN | Fecha: 24/12/2026 | Hora: 08:12:46', { centimos: 943, detalle: 'Tambo Centro-C9', aproximado: false }],
+    ['consumo BBVA en dólares', BBVA, 'Has realizado el siguiente consumo: Comercio: STEAMGAMES.COM 00000000 Monto: 10.00 Moneda: USD Fecha: 24/12/2026', { centimos: 3950, detalle: 'Steamgames', aproximado: true }],
+    ['QR', BBVA, 'Has realizado con éxito la operación: Pagar con QR Importe pagado S/ 9.43 [](#) Fecha de la operación 24 de diciembre, 2026 Comercio TAMBO CENTRO-C9 Forma de pago VISA', { aviso: 'bbva-qr', centimos: 943, detalle: 'Tambo Centro-C9' }],
+    ['servicio BBVA', BBVA, 'Has realizado con éxito la operación: Pagar servicio Importe pagado S/ 13.00------- | Importe cargado | S/ 13.00 | Fecha y hora de la operación 23 diciembre, 2026 11:34 Nombre de servicio PLIN METROP Descripción', { centimos: 1300, detalle: 'Metrop' }],
+    ['tarjeta', BBVA, 'Has realizado con éxito la operación: Pagar tarjetas propias Importe transferido US$ 11.00 Importe cargado S/ 44.00 Tipo de cambio US$ 4.0000', { centimos: 4400, propia: true, aproximado: false }],
+  ];
+  it.each(casos)('%s', (_, de, cuerpo, esperado) => expect(leer(de, cuerpo)).toMatchObject(esperado));
+
+  it('ignora lo que no es un movimiento y otros remitentes', () => {
+    expect(leer(BBVA, 'Tu compra ha sido rechazada. Has realizado el siguiente consumo: Comercio Google One Monto 17.77')).toBe('ignorado');
+    expect(leer(YAPE, 'El crédito que solicitaste ya se encuentra disponible. Monto solicitado S/ 777.00')).toBe('ignorado');
+    expect(leer('notificaciones@yape.pe <otro@malo.com>', casos[0]![2])).toBe('ignorado');
+  });
+  it('avisa si no reconoce una operación', () => expect(leer(BBVA, 'Operación nueva Importe S/ 5.00 Número de operación 1')).toBe('desconocido'));
+  it('una fecha rara cede ante la de llegada', () => expect(leer(BBVA, 'Plineaste S/ 20 a Luis Soto Detalles de tu plineo Fecha y hora: 24 de diciembre, 2036')).toMatchObject({ fecha: '2026-12-24' }));
+  it('de noche usa la fecha de Lima', () => expect(leer(BBVA, 'Plineaste S/ 20 a Luis Soto Detalles de tu plineo', Date.parse('2026-12-25T03:00:00Z'))).toMatchObject({ fecha: '2026-12-24' }));
+});
+
+it('reconoce nombres abreviados sin confundir a la familia', () => {
+  expect(mismaPersona('Ana M Quispe R', YO)).toBe(true);
+  expect(mismaPersona('Ana Quispe', YO)).toBe(true);
+  for (const otro of ['Rosa Quispe', 'Ana M Torres R', 'Ana', 'Ana R', '']) expect(mismaPersona(otro, YO)).toBe(false);
+});
+it('limpia nombres de comercio', () => {
+  expect(['DLC*WWW.NETFLIX.COM', 'WL *STEAM PURCHASE', 'OPENPAY*BAZAR LOS PINOS', 'Google One', 'PLINIO SAC', 'MP HOGAR'].map(nombrar))
+    .toEqual(['Netflix', 'Steam Purchase', 'Bazar Los Pinos', 'Google One', 'Plinio Sac', 'Hogar']);
+});
+it('dos pagos iguales del mismo formato son dos pagos', () => {
+  const m = { sentido: 'sale' as const, centimos: 1500, fecha: '2026-12-24', origen: 'Yape', clave: 'x', categoria: null, aviso: 'yape-servicio', creado: '2026-12-24T10:00:00Z' };
+  expect(comparar(m, { ...m, creado: '2026-12-24T10:03:00Z' })).toBeNull();
+  expect(comparar(m, { ...m, aviso: 'bcp-consumo', origen: 'BCP' })).toBe('quizas');
+  expect(comparar(m, { ...m, aviso: 'bcp-consumo', origen: 'BCP', creado: '2026-12-24T12:00:00Z' })).toBeNull();
+});
+
+describe('script de Gmail', () => {
+  const b64 = (t: string) => Buffer.from(t).toString('base64url');
+  const correrlo = (codigo = 200) => {
+    const correos = [
+      { id: 'c', internalDate: '3000', de: BBVA, asunto: 'Constancia de operación transferencia PLIN', html: '<style>x{}</style><p>Plineaste S/&nbsp;5 a Pe&ntilde;a</p>' },
+      { id: 'b', internalDate: '2000', de: BCP, asunto: 'Envío Automático - Constancia de Envío de OTP - BCP', html: '000000' },
+      { id: 'a', internalDate: '1000', de: 'procesos@bbva.com.pe <x@malo.com>', asunto: 'consumo', html: 'x' },
+    ];
+    const enviados: any[] = [], memoria: Record<string, string> = {}, tareas: string[] = [];
+    const entorno: any = {
+      console, LockService: { getScriptLock: () => ({ tryLock: () => true, releaseLock() {} }) },
+      PropertiesService: { getScriptProperties: () => ({ getProperty: (k: string) => memoria[k] ?? null, setProperty: (k: string, v: string) => { memoria[k] = v; } }) },
+      ScriptApp: { getProjectTriggers: () => [], newTrigger: (f: string) => ({ timeBased: () => ({ everyMinutes: () => ({ create: () => tareas.push(f) }) }) }) },
+      Utilities: { base64DecodeWebSafe: (t: string) => Buffer.from(t, 'base64url'), newBlob: (d: Buffer) => ({ getDataAsString: () => Buffer.from(d).toString('utf8') }) },
+      Gmail: { Users: { Messages: {
+        list: () => ({ messages: correos.map(({ id }) => ({ id })) }),
+        get: (_: string, id: string) => { const m = correos.find((x) => x.id === id)!; return { id, internalDate: m.internalDate, payload: {
+          mimeType: 'multipart/alternative', headers: [{ name: 'From', value: m.de }, { name: 'Subject', value: m.asunto }], parts: [{ mimeType: 'text/html', body: { data: b64(m.html) } }] } }; },
+      } } },
+      UrlFetchApp: { fetch: (_: string, o: any) => {
+        const { avisos } = JSON.parse(o.payload); enviados.push(...avisos);
+        return { getResponseCode: () => codigo, getContentText: () => JSON.stringify({ resultados: avisos.map((x: any) => ({ id: x.id, resultado: 'nuevo' })) }) };
+      } },
+    };
+    vm.runInNewContext(`${readFileSync('correo/Codigo.gs', 'utf8')}\nthis.conectar = conectar; this.R = REMITENTES;`, entorno);
+    return { entorno, enviados, memoria, tareas };
+  };
+  it('envía solo movimientos, nunca códigos de seguridad', () => {
+    const x = correrlo();
+    x.entorno.conectar();
+    expect(x.enviados).toEqual([{ id: 'c', de: BBVA, asunto: 'Constancia de operación transferencia PLIN', cuerpo: 'Plineaste S/ 5 a Peña', recibido: 3000 }]);
+    expect(x.memoria.DESDE).toBe('3000');
+    expect(x.tareas).toEqual(['revisar']);
+    expect([...x.entorno.R]).toEqual(Object.keys(REMITENTES));
+  });
+  it('si falla el envío no avanza, para reintentar', () => {
+    const x = correrlo(500);
+    expect(() => x.entorno.conectar()).toThrow(/500/);
+    expect(x.memoria.DESDE).not.toBe('3000');
+  });
+});

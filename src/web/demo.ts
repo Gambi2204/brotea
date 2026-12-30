@@ -3,9 +3,11 @@ import {
 } from '../compartido/dominio';
 import { crearApi } from '../servidor/api';
 import { AlmacenMemoria, datosVacios, type Datos } from '../servidor/almacenMemoria';
+import { importar } from '../servidor/importar';
+import { TITULAR, avisosDeEjemplo } from './avisosEjemplo';
 import type { Pedir } from './cliente';
 
-const LLAVE = 'brotea-demo-1';
+const LLAVE = 'brotea-demo-2';
 
 function ejemplo(hoy: string): Datos {
   const d = datosVacios();
@@ -13,7 +15,7 @@ function ejemplo(hoy: string): Datos {
   const id = () => `ej-${++n}`;
   const mov = (fecha: string, sentido: Sentido, soles: number, detalle: string, categoria: string | null, origen: string) => {
     if (fecha <= hoy) d.movimientos.push({
-      id: id(), sentido, centimos: Math.round(soles * 100), fecha, detalle, clave: claveDe(detalle), categoria, origen, creado: `${fecha}T12:00:00Z`,
+      id: id(), sentido, centimos: Math.round(soles * 100), fecha, detalle, clave: claveDe(detalle), categoria, origen, creado: `${fecha}T12:00:00Z`, aviso: null, doble: null,
     } satisfies Movimiento);
   };
   const mes = hoy.slice(0, 7);
@@ -69,11 +71,12 @@ const guardar = (d: Datos) => { try { localStorage.setItem(LLAVE, JSON.stringify
 const guardado = (): Datos | null => { try { return JSON.parse(localStorage.getItem(LLAVE) ?? 'null'); } catch { return null; } };
 
 /** La misma API del servidor, corriendo en el navegador. Nada sale del dispositivo. */
-export function crearDemo(): { pedir: Pedir; reiniciar: () => void } {
+export function crearDemo(): { pedir: Pedir; reiniciar: () => void; traerCorreos: () => Promise<unknown> } {
   const almacen = new AlmacenMemoria(guardado() ?? ejemplo(hoyEnLima()), guardar);
   const api = crearApi({ hoy: hoyEnLima, persona: async () => ({ nombre: 'Visitante', almacen }) });
   return {
     pedir: async (ruta, opciones) => api.request(ruta, opciones),
+    traerCorreos: () => importar(almacen, avisosDeEjemplo(Date.now()), TITULAR),
     reiniciar: () => { almacen.datos = ejemplo(hoyEnLima()); guardar(almacen.datos); },
   };
 }

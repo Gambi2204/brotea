@@ -4,7 +4,12 @@ export type Planta = 'flor' | 'cactus' | 'arbusto' | 'arbol';
 export interface Movimiento {
   id: string; sentido: Sentido; centimos: number; fecha: string;
   detalle: string; clave: string; categoria: string | null; origen: string; creado: string;
+  /** Formato del correo del que salió; null si se anotó a mano. */
+  aviso: string | null;
+  /** Id de otro movimiento que podría ser el mismo. */
+  doble: string | null;
 }
+export interface Dudoso { nuevo: Movimiento; otro: Movimiento }
 export interface Meta { id: string; nombre: string; objetivo: number; limite: string | null; planta: Planta; creado: string }
 export interface Aporte { id: string; metaId: string; centimos: number; fecha: string; creado: string }
 export interface Logro { clave: string; texto: string; xp: number; fecha: string }
@@ -20,7 +25,7 @@ export interface MetaVista extends Meta {
 export interface Estado {
   usuario: { nombre: string }; mes: string; hoy: string;
   resumen: { entra: number; sale: number; separado: number; porCategoria: { categoria: string; centimos: number }[] };
-  movimientos: Movimiento[]; pendientes: Movimiento[]; metas: MetaVista[];
+  movimientos: Movimiento[]; pendientes: Movimiento[]; dudosos: Dudoso[]; metas: MetaVista[];
   logros: Logro[]; nivel: Nivel;
 }
 export interface Nivel { nivel: number; xp: number; desde: number; hasta: number }

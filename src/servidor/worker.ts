@@ -2,9 +2,13 @@ import { Hono } from 'hono';
 import { hoyEnLima } from '../compartido/dominio';
 import { AlmacenD1 } from './almacenD1';
 import { crearApi } from './api';
+import { conectar, desconectar, recibirAvisos, verConexion } from './correo';
 import { borrarCuenta, formasDeIngreso, ingresoLocal, irAGoogle, salir, usuarioDe, volverDeGoogle, type Entorno } from './sesion';
 
 const app = new Hono<{ Bindings: Entorno }>();
+
+// Lo llama el script del Gmail de cada persona: se identifica con su clave, no con cookies.
+app.post('/entrada/avisos', recibirAvisos);
 
 // Rechaza cualquier escritura que venga de otro sitio, sea cual sea su tipo de contenido.
 app.use(async (c, next) => {
@@ -20,6 +24,9 @@ app.get('/auth/google', irAGoogle);
 app.get('/auth/google/vuelta', volverDeGoogle);
 app.post('/auth/salir', salir);
 app.delete('/auth/cuenta', borrarCuenta);
+app.get('/auth/correo', verConexion);
+app.post('/auth/correo', conectar);
+app.delete('/auth/correo', desconectar);
 
 app.route('/api', crearApi({
   hoy: hoyEnLima,

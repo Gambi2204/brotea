@@ -1,4 +1,4 @@
-import type { Aporte, Logro, Meta, Movimiento, Sentido } from '../compartido/dominio';
+import type { Aporte, Dudoso, Logro, Meta, Movimiento, Sentido } from '../compartido/dominio';
 
 /** Datos de UNA persona. Quien lo construye fija a quién pertenece; las rutas no pueden pedir los de otra. */
 export interface Almacen {
@@ -11,6 +11,15 @@ export interface Almacen {
   /** Clasifica los pendientes de ese comercio y dice cuántos fueron. */
   clasificarPendientes(sentido: Sentido, clave: string, categoria: string): Promise<number>;
   contarClasificados(): Promise<number>;
+
+  /** Los que podrían estar repetidos, junto al movimiento al que se parecen. */
+  dudosos(): Promise<Dudoso[]>;
+  movimientosEntre(desde: string, hasta: string): Promise<Movimiento[]>;
+  /** De esos correos, cuáles ya se importaron. */
+  correosVistos(correos: string[]): Promise<string[]>;
+  /** Marca los correos como vistos y guarda sus movimientos, todo o nada. */
+  importar(correos: string[], movimientos: { correo: string; movimiento: Movimiento }[]): Promise<void>;
+  reglas(): Promise<{ sentido: Sentido; clave: string; categoria: string }[]>;
 
   regla(sentido: Sentido, clave: string): Promise<string | null>;
   guardarRegla(sentido: Sentido, clave: string, categoria: string): Promise<void>;

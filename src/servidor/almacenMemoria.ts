@@ -2,9 +2,9 @@ import type { Aporte, Logro, Meta, Movimiento, Sentido } from '../compartido/dom
 import type { Almacen } from './almacen';
 
 export interface Datos {
-  movimientos: Movimiento[]; reglas: Record<string, string>; metas: Meta[]; aportes: Aporte[]; logros: Logro[];
+  movimientos: Movimiento[]; reglas: Record<string, string>; metas: Meta[]; aportes: Aporte[]; logros: Logro[]; vistos: string[];
 }
-export const datosVacios = (): Datos => ({ movimientos: [], reglas: {}, metas: [], aportes: [], logros: [] });
+export const datosVacios = (): Datos => ({ movimientos: [], reglas: {}, metas: [], aportes: [], logros: [], vistos: [] });
 
 const recientes = <T extends { fecha: string; creado: string }>(xs: T[]) =>
   [...xs].sort((a, b) => b.fecha.localeCompare(a.fecha) || b.creado.localeCompare(a.creado));
@@ -34,6 +34,24 @@ export class AlmacenMemoria implements Almacen {
     return this.listo(n);
   }
   async contarClasificados() { return this.datos.movimientos.filter((m) => m.categoria !== null).length; }
+
+  async dudosos() {
+    return recientes(this.datos.movimientos.filter((m) => m.doble)).flatMap((nuevo) =>
+      this.datos.movimientos.filter((o) => o.id === nuevo.doble).map((otro) => ({ nuevo, otro })));
+  }
+  async movimientosEntre(desde: string, hasta: string) { return this.datos.movimientos.filter((m) => m.fecha >= desde && m.fecha <= hasta); }
+  async correosVistos(correos: string[]) { return correos.filter((c) => this.datos.vistos.includes(c)); }
+  importar(correos: string[], movimientos: { correo: string; movimiento: Movimiento }[]) {
+    this.datos.movimientos.push(...movimientos.filter((x) => !this.datos.vistos.includes(x.correo)).map((x) => x.movimiento));
+    this.datos.vistos = [...new Set([...this.datos.vistos, ...correos])];
+    return this.listo(undefined);
+  }
+  async reglas() {
+    return Object.entries(this.datos.reglas).map(([k, categoria]) => {
+      const i = k.indexOf(':');
+      return { sentido: k.slice(0, i) as Sentido, clave: k.slice(i + 1), categoria };
+    });
+  }
 
   async regla(sentido: Sentido, clave: string) { return this.datos.reglas[`${sentido}:${clave}`] ?? null; }
   guardarRegla(sentido: Sentido, clave: string, categoria: string) {

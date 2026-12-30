@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { getPlatformProxy } from 'wrangler';
 import type { Estado } from '../src/compartido/dominio';
@@ -6,14 +6,18 @@ import type { Almacen } from '../src/servidor/almacen';
 import { AlmacenD1 } from '../src/servidor/almacenD1';
 import { AlmacenMemoria } from '../src/servidor/almacenMemoria';
 import { crearApi } from '../src/servidor/api';
+import { importar } from '../src/servidor/importar';
+import { TITULAR, avisosDeEjemplo } from '../src/web/avisosEjemplo';
 
 let bd: D1Database, cerrar: () => Promise<void>;
 beforeAll(async () => {
   const entorno = await getPlatformProxy<{ BD: D1Database }>({ persist: false });
   bd = entorno.env.BD;
   cerrar = entorno.dispose;
-  const sql = readFileSync('migraciones/0001_inicio.sql', 'utf8').replace(/--.*$/gm, '');
-  for (const s of sql.split(';').map((x) => x.trim()).filter(Boolean)) await bd.prepare(s).run();
+  for (const f of readdirSync('migraciones').sort()) {
+    const sql = readFileSync(`migraciones/${f}`, 'utf8').replace(/--.*$/gm, '');
+    for (const t of sql.split(';').map((x) => x.trim()).filter(Boolean)) await bd.prepare(t).run();
+  }
 });
 afterAll(() => cerrar());
 
@@ -36,7 +40,44 @@ const meta = (x = {}) => ({ nombre: 'Teléfono', objetivo: 100_000, limite: null
 describe.each([['D1', nuevoD1], ['memoria', async () => new AlmacenMemoria()]] as const)('API con %s', (_, nuevo) => {
   let pedir: ReturnType<typeof cliente>;
   const estado = async (mes = '') => (await pedir('GET', `/estado${mes && `?mes=${mes}`}`)).datos as Estado;
-  beforeEach(async () => { pedir = cliente(await nuevo()); });
+  let almacen: Almacen;
+  beforeEach(async () => { almacen = await nuevo(); pedir = cliente(almacen); });
+
+  it('importa correos: une los repetidos, respeta reglas y pregunta por los dudosos', async () => {
+    const correos = avisosDeEjemplo(Date.parse(`${HOY}T20:00:00Z`));
+    await pedir('POST', '/movimientos', gasto({ centimos: 850, detalle: 'Kiosko', categoria: 'comida' }));
+    const previo = await pedir('POST', '/movimientos', gasto({ centimos: 1, detalle: 'Rosa Flores T.' }));
+    await pedir('POST', `/movimientos/${previo.datos.movimiento.id}/clasificar`, { categoria: 'familia', recordar: true });
+    const r = await importar(almacen, correos, TITULAR);
+    expect(r.map((x) => x.resultado)).toEqual(['nuevo', 'nuevo', 'nuevo', 'nuevo', 'nuevo', 'repetido', 'nuevo']);
+    const e = await estado();
+    const de = (d: string) => e.movimientos.find((m) => m.detalle === d);
+    expect(de('Rosa Flores T.')).toBeTruthy();
+    expect(e.movimientos.filter((m) => m.detalle === 'Rosa Flores T.').every((m) => m.categoria === 'familia')).toBe(true);
+    expect(de('Spotify')).toMatchObject({ categoria: 'suscripciones', centimos: 2090, origen: 'BCP' });
+    expect(de('Ana M Quispe R')?.categoria).toBe('propia');
+    expect(de('Luis Alberto Mamani Soto')).toMatchObject({ sentido: 'entra', categoria: null });
+    expect(e.movimientos.filter((m) => m.detalle === 'Bodega Rosita')).toHaveLength(1);
+    expect(e.resumen.entra).toBe(6000);
+    expect(e.dudosos).toHaveLength(1);
+    expect(e.dudosos[0]).toMatchObject({ nuevo: { detalle: 'Kiosko Don Pepe' }, otro: { detalle: 'Kiosko' } });
+
+    const ruta = `/movimientos/${e.dudosos[0]!.nuevo.id}/doble`;
+    expect((await pedir('POST', ruta, { mismo: true })).estado).toBe(200);
+    expect((await estado()).movimientos).toHaveLength(e.movimientos.length - 1);
+    // Lo borrado no vuelve al reenviar los mismos correos.
+    expect((await importar(almacen, correos, TITULAR)).every((x) => x.resultado === 'visto')).toBe(true);
+    expect((await estado()).movimientos).toHaveLength(e.movimientos.length - 1);
+  });
+
+  it('si son dos pagos, quedan los dos y no vuelve a preguntar', async () => {
+    await pedir('POST', '/movimientos', gasto({ centimos: 850, detalle: 'Kiosko' }));
+    await importar(almacen, avisosDeEjemplo(Date.parse(`${HOY}T20:00:00Z`)), TITULAR);
+    const e = await estado(), ruta = `/movimientos/${e.dudosos[0]!.nuevo.id}/doble`;
+    await pedir('POST', ruta, { mismo: false });
+    expect(await estado()).toMatchObject({ dudosos: [], movimientos: { length: e.movimientos.length } });
+    expect((await pedir('POST', ruta, { mismo: true })).estado).toBe(409);
+  });
 
   it('clasifica, recuerda y aplica a los demás pendientes del mismo comercio', async () => {
     const a = await pedir('POST', '/movimientos', gasto());

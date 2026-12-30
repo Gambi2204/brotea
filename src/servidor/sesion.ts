@@ -13,8 +13,8 @@ interface PerfilGoogle { sub: string; email: string; name?: string }
 
 const DIAS = 30;
 const base64url = (b: Uint8Array) => btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '');
-const azar = () => base64url(crypto.getRandomValues(new Uint8Array(32)));
-const sha256 = async (t: string) => base64url(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t))));
+export const azar = () => base64url(crypto.getRandomValues(new Uint8Array(32)));
+export const sha256 = async (t: string) => base64url(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t))));
 const opciones = (c: C, segundos: number) => ({
   httpOnly: true, sameSite: 'Lax' as const, path: '/', maxAge: segundos, secure: new URL(c.req.url).protocol === 'https:',
 });

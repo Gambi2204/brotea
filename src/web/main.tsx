@@ -15,7 +15,7 @@ function Raiz({ inicial }: { inicial: 'cuenta' | 'portada' | 'demo' }) {
   const [demo] = useState(crearDemo);
   if (vista === 'portada') return <Portada verDemo={() => setVista('demo')} entrar={() => setVista('cuenta')} />;
   return vista === 'demo'
-    ? <App key="demo" pedir={demo.pedir} reiniciar={demo.reiniciar} salir={SOLO_DEMO ? undefined : () => setVista('portada')} />
+    ? <App key="demo" pedir={demo.pedir} reiniciar={demo.reiniciar} traerCorreos={demo.traerCorreos} salir={SOLO_DEMO ? undefined : () => setVista('portada')} />
     : <App key="cuenta" pedir={pedirAlServidor} salir={() => setVista('portada')} />;
 }
 

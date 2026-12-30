@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { CATEGORIAS, dinero, moverMes, type Estado, type Logro, type Movimiento, type Sentido } from '../compartido/dominio';
+import { CATEGORIAS, dinero, moverMes, type Dudoso, type Estado, type Logro, type Movimiento, type Sentido } from '../compartido/dominio';
+import { DialogoCorreo } from './Correo';
 import { ErrorPedido, enviar, type Pedir } from './cliente';
 import { DetalleMeta, Dialogo, FormMeta, FormMovimiento, type Ejecutar } from './Dialogos';
 import { Jardin } from './Jardin';
 import { fechaCorta, nombreMes } from './texto';
 
 type Vista = 'inicio' | 'clasificar' | 'movimientos';
-type Ventana = { tipo: 'movimiento'; id?: string } | { tipo: 'meta'; id: string } | { tipo: 'editar-meta'; id?: string } | { tipo: 'progreso' } | null;
+type Ventana = { tipo: 'movimiento'; id?: string } | { tipo: 'meta'; id: string } | { tipo: 'editar-meta'; id?: string } | { tipo: 'progreso' } | { tipo: 'correo' } | null;
 interface Aviso { texto: string; deshacer?: () => void; fiesta?: boolean }
 
 const VISTAS: [Vista, string, string][] = [
@@ -27,11 +28,29 @@ function Fila({ m, hoy, abrir }: { m: Movimiento; hoy: string; abrir: () => void
   );
 }
 
-function Clasificar({ e, ejecutar, abrir }: { e: Estado; ejecutar: (m: Movimiento, categoria: string, recordar: boolean) => Promise<unknown>; abrir: (id: string) => void }) {
+function Repetido({ d, hoy, resolver }: { d: Dudoso; hoy: string; resolver: (d: Dudoso, mismo: boolean) => Promise<unknown> }) {
+  const [ocupado, setOcupado] = useState(false);
+  const responder = async (mismo: boolean) => { setOcupado(true); await resolver(d, mismo); setOcupado(false); };
+  return (
+    <section className="tarjeta">
+      <h1>¿Es el mismo pago?</h1>
+      <p className="grande">{dinero(d.nuevo.centimos)}</p>
+      <ul className="lista par">{[d.otro, d.nuevo].map((m) => (
+        <li key={m.id}><b>{tituloDe(m)}</b><small>{fechaCorta(m.fecha, hoy)}, {m.aviso ? `aviso de ${m.origen}` : 'anotado a mano'}</small></li>
+      ))}</ul>
+      <div className="fila"><button className="boton" disabled={ocupado} onClick={() => responder(true)}>Sí, dejar uno</button>
+        <button className="boton claro" disabled={ocupado} onClick={() => responder(false)}>No, son dos</button></div>
+    </section>
+  );
+}
+
+function Clasificar({ e, ejecutar, abrir, resolver, traer }: { resolver: (d: Dudoso, mismo: boolean) => Promise<unknown>; traer: () => void; e: Estado; ejecutar: (m: Movimiento, categoria: string, recordar: boolean) => Promise<unknown>; abrir: (id: string) => void }) {
   const [elegido, setElegido] = useState<string | null>(null);
   const [recordar, setRecordar] = useState(true), [ocupado, setOcupado] = useState(false);
   const m = e.pendientes.find((p) => p.id === elegido) ?? e.pendientes[0];
-  if (!m) return <div className="vacio"><h1>Todo clasificado</h1><p>Cuando anotes algo sin categoría, aparecerá aquí para que lo decidas con un toque.</p></div>;
+  const dudoso = e.dudosos[0];
+  if (dudoso) return <Repetido key={dudoso.nuevo.id} d={dudoso} hoy={e.hoy} resolver={resolver} />;
+  if (!m) return <div className="vacio"><h1>Todo clasificado</h1><p>Cuando anotes algo sin categoría, aparecerá aquí para que lo decidas con un toque.</p><button className="boton claro" onClick={traer}>Traer del correo</button></div>;
   const iguales = m.clave ? e.pendientes.filter((p) => p.id !== m.id && p.clave === m.clave && p.sentido === m.sentido).length : 0;
   const elegir = async (c: string) => {
     if (ocupado) return;
@@ -86,7 +105,7 @@ function Resumen({ e }: { e: Estado }) {
   );
 }
 
-export function App({ pedir, reiniciar, salir }: { pedir: Pedir; reiniciar?: () => void; salir?: () => void }) {
+export function App({ pedir, reiniciar, traerCorreos, salir }: { traerCorreos?: () => Promise<{ resultado: string }[] | unknown>; pedir: Pedir; reiniciar?: () => void; salir?: () => void }) {
   const [e, setE] = useState<Estado | null>(null);
   const [mes, setMes] = useState<string>();
   const [fallo, setFallo] = useState('');
@@ -139,13 +158,22 @@ export function App({ pedir, reiniciar, salir }: { pedir: Pedir; reiniciar?: () 
   const clasificar = (m: Movimiento, categoria: string, recordar: boolean) => mandar('POST', `/movimientos/${m.id}/clasificar`, { categoria, recordar },
     (r) => ({ texto: `${nombreCategoria(m.sentido, categoria)}${r.otros ? `, y ${r.otros} más` : ''}` }));
 
+  const resolver = (d: Dudoso, mismo: boolean) => mandar('POST', `/movimientos/${d.nuevo.id}/doble`, { mismo }, () => ({ texto: mismo ? 'Quedó uno solo' : 'Quedaron los dos' }));
+  const probarCorreos = traerCorreos && (async () => {
+    const r = await traerCorreos() as { resultado: string }[];
+    const n = r.filter((x) => x.resultado === 'nuevo').length;
+    setAviso({ texto: n ? `${n} movimientos nuevos desde el correo` : 'Esos avisos ya estaban' });
+    await cargar();
+    if (n) location.hash = 'clasificar';
+  });
+
   if (!e) return <div className="vacio">{fallo ? <><h1>No se pudo cargar</h1><p>{fallo}</p><button className="boton" onClick={cargar}>Reintentar</button></> : <p>Cargando…</p>}</div>;
 
   const cerrar = () => setVentana(null);
   const id = ventana && 'id' in ventana ? ventana.id : undefined;
   const meta = e.metas.find((m) => m.id === id);
   const movimiento = [...e.movimientos, ...e.pendientes].find((m) => m.id === id);
-  const n = e.nivel, faltan = e.pendientes.length;
+  const n = e.nivel, faltan = new Set([...e.pendientes, ...e.dudosos.map((d) => d.nuevo)].map((m) => m.id)).size;
 
   return (
     <>
@@ -165,14 +193,14 @@ export function App({ pedir, reiniciar, salir }: { pedir: Pedir; reiniciar?: () 
           <div className="ancho tablero">
             <div className="mitad"><Meses e={e} cambiar={setMes} /><Resumen e={e} /></div>
             <div className="mitad">
-              {faltan > 0 && <a className="llamado" href="#clasificar"><span><b>{faltan === 1 ? '1 movimiento' : `${faltan} movimientos`} por clasificar</b>Un toque y listo</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5L16 12L9 19" /></svg></a>}
-              <h2>Últimos movimientos</h2>
+              {faltan > 0 && <a className="llamado" href="#clasificar"><span><b>{faltan === 1 ? '1 movimiento' : `${faltan} movimientos`} por revisar</b>Un toque y listo</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5L16 12L9 19" /></svg></a>}
+              <div className="titulo"><h2>Últimos movimientos</h2><button className="enlace" onClick={() => setVentana({ tipo: 'correo' })}>Traer del correo</button></div>
               {e.movimientos.length === 0 ? <p>Todavía no hay movimientos en este mes.</p> : <ul className="lista">{e.movimientos.slice(0, 7).map((m) => <Fila key={m.id} m={m} hoy={e.hoy} abrir={() => setVentana({ tipo: 'movimiento', id: m.id })} />)}</ul>}
               {e.movimientos.length > 7 && <a className="enlace" href="#movimientos">Ver los {e.movimientos.length} del mes</a>}
             </div>
           </div>
         </>}
-        {vista === 'clasificar' && <div className="ancho angosto"><Clasificar e={e} ejecutar={clasificar} abrir={(x) => setVentana({ tipo: 'movimiento', id: x })} /></div>}
+        {vista === 'clasificar' && <div className="ancho angosto"><Clasificar e={e} resolver={resolver} traer={() => setVentana({ tipo: 'correo' })} ejecutar={clasificar} abrir={(x) => setVentana({ tipo: 'movimiento', id: x })} /></div>}
         {vista === 'movimientos' && <div className="ancho angosto"><Meses e={e} cambiar={setMes} />
           {e.movimientos.length === 0 ? <p>No hay movimientos en este mes.</p> : <ul className="lista">{e.movimientos.map((m) => <Fila key={m.id} m={m} hoy={e.hoy} abrir={() => setVentana({ tipo: 'movimiento', id: m.id })} />)}</ul>}
         </div>}
@@ -184,6 +212,7 @@ export function App({ pedir, reiniciar, salir }: { pedir: Pedir; reiniciar?: () 
       {ventana?.tipo === 'movimiento' && (!id || movimiento) && <FormMovimiento actual={movimiento} hoy={e.hoy} ejecutar={ejecutar} cerrar={cerrar} borrar={borrarMovimiento} />}
       {ventana?.tipo === 'meta' && meta && <DetalleMeta meta={meta} hoy={e.hoy} ejecutar={ejecutar} cerrar={cerrar} editar={() => setVentana({ tipo: 'editar-meta', id: meta.id })} />}
       {ventana?.tipo === 'editar-meta' && <FormMeta key={id ?? 'nueva'} actual={meta} ejecutar={ejecutar} cerrar={cerrar} />}
+      {ventana?.tipo === 'correo' && <DialogoCorreo cerrar={() => { cerrar(); void cargar(); }} probar={probarCorreos} />}
       {ventana?.tipo === 'progreso' && <Dialogo titulo={`Nivel ${n.nivel}`} cerrar={cerrar}>
         <div className="barra"><i style={{ width: `${((n.xp - n.desde) / (n.hasta - n.desde)) * 100}%` }} /></div>
         <p>Te faltan {n.hasta - n.xp} de experiencia para el nivel {n.nivel + 1}. Lo que ganas no se pierde, aunque retires dinero de una meta.</p>
