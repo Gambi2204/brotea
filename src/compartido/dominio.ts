@@ -8,7 +8,21 @@ export interface Movimiento {
   aviso: string | null;
   /** Id de otro movimiento que podría ser el mismo. */
   doble: string | null;
+  /** Cuenta de la que sale o a la que entra; null si no se sabe. */
+  cuenta: string | null;
+  /** Cuenta propia a la que pasó, cuando es "entre mis cuentas". */
+  destino: string | null;
+  /** Últimos 4 dígitos que trae el aviso. */
+  terminacion: string | null;
 }
+export type TipoCuenta = 'debito' | 'credito' | 'efectivo';
+export interface Cuenta {
+  id: string; nombre: string; banco: string; tipo: TipoCuenta;
+  /** Lo que había en el momento "desde". La deuda de una tarjeta va en negativo. */
+  saldo: number; linea: number | null; terminaciones: string[]; yape: boolean; desde: string; creado: string;
+}
+export interface CuentaVista extends Cuenta { actual: number }
+export interface SinCuenta { origen: string; terminacion: string; n: number }
 export interface Dudoso { nuevo: Movimiento; otro: Movimiento }
 export interface Meta { id: string; nombre: string; objetivo: number; limite: string | null; planta: Planta; creado: string }
 export interface Aporte { id: string; metaId: string; centimos: number; fecha: string; creado: string }
@@ -26,6 +40,7 @@ export interface Estado {
   usuario: { nombre: string }; mes: string; hoy: string;
   resumen: { entra: number; sale: number; separado: number; porCategoria: { categoria: string; centimos: number }[] };
   movimientos: Movimiento[]; pendientes: Movimiento[]; dudosos: Dudoso[]; metas: MetaVista[];
+  cuentas: CuentaVista[]; sinCuenta: SinCuenta[];
   logros: Logro[]; nivel: Nivel;
 }
 export interface Nivel { nivel: number; xp: number; desde: number; hasta: number }
@@ -57,6 +72,10 @@ export function leerMonto(texto: string): number | null {
   const total = Number(m[1]) * 100 + Number((m[2] ?? '').padEnd(2, '0'));
   return total > 0 ? total : null;
 }
+
+/** Como leerMonto, pero acepta cero: una cuenta puede estar vacía. */
+export const leerSaldo = (texto: string): number | null =>
+  leerMonto(texto) ?? (/^0+(?:[.,]0{1,2})?$/.test(texto.replace(/s\/\.?/i, '').trim()) ? 0 : null);
 
 /** Nombre del comercio sin tildes, números de local ni signos, para reconocerlo la próxima vez. */
 export function claveDe(detalle: string): string {

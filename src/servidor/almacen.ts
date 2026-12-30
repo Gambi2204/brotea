@@ -1,4 +1,4 @@
-import type { Aporte, Dudoso, Logro, Meta, Movimiento, Sentido } from '../compartido/dominio';
+import type { Aporte, Cuenta, Dudoso, Logro, Meta, Movimiento, Sentido, SinCuenta } from '../compartido/dominio';
 
 /** Datos de UNA persona. Quien lo construye fija a quién pertenece; las rutas no pueden pedir los de otra. */
 export interface Almacen {
@@ -23,6 +23,17 @@ export interface Almacen {
 
   regla(sentido: Sentido, clave: string): Promise<string | null>;
   guardarRegla(sentido: Sentido, clave: string, categoria: string): Promise<void>;
+
+  cuentas(): Promise<Cuenta[]>;
+  crearCuenta(c: Cuenta): Promise<void>;
+  cambiarCuenta(c: Cuenta): Promise<void>;
+  /** Sus movimientos se conservan, sin cuenta. */
+  borrarCuenta(id: string): Promise<boolean>;
+  /** Movimientos con alguna cuenta, desde ese día: los que hacen falta para los saldos. */
+  movimientosConCuenta(desde: string): Promise<Movimiento[]>;
+  /** Terminaciones que llegaron en avisos y todavía no tienen cuenta. */
+  sinCuenta(): Promise<SinCuenta[]>;
+  asignarTerminacion(cuenta: string, origen: string, terminacion: string): Promise<void>;
 
   metas(): Promise<Meta[]>;
   crearMeta(m: Meta): Promise<void>;

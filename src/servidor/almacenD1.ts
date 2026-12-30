@@ -1,7 +1,9 @@
-import type { Aporte, Dudoso, Logro, Meta, Movimiento, Sentido } from '../compartido/dominio';
+import type { Aporte, Cuenta, Dudoso, Logro, Meta, Movimiento, Sentido, SinCuenta } from '../compartido/dominio';
 import type { Almacen } from './almacen';
 
-const MOV = 'id, sentido, centimos, fecha, detalle, clave, categoria, origen, creado, aviso, doble';
+const MOV = 'id, sentido, centimos, fecha, detalle, clave, categoria, origen, creado, aviso, doble, cuenta, destino, terminacion';
+const CUE = 'id, nombre, banco, tipo, saldo, linea, terminaciones, yape, desde, creado';
+type FilaCuenta = Omit<Cuenta, 'terminaciones' | 'yape'> & { terminaciones: string; yape: number };
 
 export class AlmacenD1 implements Almacen {
   constructor(private bd: D1Database, private usuario: string) {}
@@ -28,12 +30,12 @@ export class AlmacenD1 implements Almacen {
     return this.sql(`SELECT ${MOV} FROM movimiento WHERE usuario_id = ?1 AND id = ?2`, id).first<Movimiento>();
   }
   async crearMovimiento(m: Movimiento) {
-    await this.sql(`INSERT INTO movimiento (usuario_id, ${MOV}) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)`,
-      m.id, m.sentido, m.centimos, m.fecha, m.detalle, m.clave, m.categoria, m.origen, m.creado, m.aviso, m.doble).run();
+    await this.sql(`INSERT INTO movimiento (usuario_id, ${MOV}) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)`,
+      m.id, m.sentido, m.centimos, m.fecha, m.detalle, m.clave, m.categoria, m.origen, m.creado, m.aviso, m.doble, m.cuenta, m.destino, m.terminacion).run();
   }
   async cambiarMovimiento(m: Movimiento) {
-    await this.sql(`UPDATE movimiento SET sentido = ?3, centimos = ?4, fecha = ?5, detalle = ?6, clave = ?7, categoria = ?8, doble = ?9
-      WHERE usuario_id = ?1 AND id = ?2`, m.id, m.sentido, m.centimos, m.fecha, m.detalle, m.clave, m.categoria, m.doble).run();
+    await this.sql(`UPDATE movimiento SET sentido = ?3, centimos = ?4, fecha = ?5, detalle = ?6, clave = ?7, categoria = ?8, doble = ?9, cuenta = ?10, destino = ?11, terminacion = ?12
+      WHERE usuario_id = ?1 AND id = ?2`, m.id, m.sentido, m.centimos, m.fecha, m.detalle, m.clave, m.categoria, m.doble, m.cuenta, m.destino, m.terminacion).run();
   }
   async borrarMovimiento(id: string) {
     return (await this.cambios('DELETE FROM movimiento WHERE usuario_id = ?1 AND id = ?2', id)) > 0;
@@ -80,6 +82,37 @@ export class AlmacenD1 implements Almacen {
   async guardarRegla(sentido: Sentido, clave: string, categoria: string) {
     await this.sql(`INSERT INTO regla (usuario_id, sentido, clave, categoria) VALUES (?1, ?2, ?3, ?4)
       ON CONFLICT DO UPDATE SET categoria = excluded.categoria`, sentido, clave, categoria).run();
+  }
+
+  async cuentas(): Promise<Cuenta[]> {
+    return (await this.todas<FilaCuenta>(`SELECT ${CUE} FROM cuenta WHERE usuario_id = ?1 ORDER BY creado`))
+      .map((c) => ({ ...c, terminaciones: JSON.parse(c.terminaciones) as string[], yape: Boolean(c.yape) }));
+  }
+  async crearCuenta(c: Cuenta) {
+    await this.sql(`INSERT INTO cuenta (usuario_id, ${CUE}) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)`,
+      c.id, c.nombre, c.banco, c.tipo, c.saldo, c.linea, JSON.stringify(c.terminaciones), Number(c.yape), c.desde, c.creado).run();
+  }
+  async cambiarCuenta(c: Cuenta) {
+    await this.sql(`UPDATE cuenta SET nombre = ?3, banco = ?4, tipo = ?5, saldo = ?6, linea = ?7, terminaciones = ?8, yape = ?9, desde = ?10
+      WHERE usuario_id = ?1 AND id = ?2`, c.id, c.nombre, c.banco, c.tipo, c.saldo, c.linea, JSON.stringify(c.terminaciones), Number(c.yape), c.desde).run();
+  }
+  async borrarCuenta(id: string) {
+    const r = await this.bd.batch([
+      this.sql('UPDATE movimiento SET cuenta = NULL WHERE usuario_id = ?1 AND cuenta = ?2', id),
+      this.sql('UPDATE movimiento SET destino = NULL WHERE usuario_id = ?1 AND destino = ?2', id),
+      this.sql('DELETE FROM cuenta WHERE usuario_id = ?1 AND id = ?2', id),
+    ]);
+    return r[2]!.meta.changes > 0;
+  }
+  movimientosConCuenta(desde: string) {
+    return this.todas<Movimiento>(`SELECT ${MOV} FROM movimiento WHERE usuario_id = ?1 AND fecha >= ?2 AND (cuenta IS NOT NULL OR destino IS NOT NULL)`, desde);
+  }
+  sinCuenta() {
+    return this.todas<SinCuenta>(`SELECT origen, terminacion, COUNT(*) AS n FROM movimiento
+      WHERE usuario_id = ?1 AND cuenta IS NULL AND terminacion IS NOT NULL GROUP BY origen, terminacion ORDER BY n DESC, terminacion`);
+  }
+  async asignarTerminacion(cuenta: string, origen: string, terminacion: string) {
+    await this.sql('UPDATE movimiento SET cuenta = ?2 WHERE usuario_id = ?1 AND origen = ?3 AND terminacion = ?4 AND cuenta IS NULL', cuenta, origen, terminacion).run();
   }
 
   metas() {

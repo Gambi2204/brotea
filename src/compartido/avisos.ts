@@ -7,6 +7,9 @@ export interface Leido {
   propia: boolean;
   /** Vino en dólares y se convirtió con un cambio de referencia. */
   aproximado: boolean;
+  /** Últimos 4 dígitos de la cuenta o tarjeta usada, y de la cuenta propia que recibe. */
+  terminacion: string | null; haciaTerminacion: string | null;
+  haciaYape: boolean;
 }
 export type Lectura = Leido | 'ignorado' | 'desconocido';
 
@@ -82,9 +85,10 @@ export function leerAviso(c: Correo, titular: string): Lectura {
   const t = limpiar(c.cuerpo);
   if (/ha sido rechazada/i.test(t)) return 'ignorado';
 
+  const digitos = (etiqueta: string) => new RegExp(`${etiqueta}\\D{0,30}(\\d{4})\\b`).exec(t)?.[1] ?? null;
   const armar = (aviso: string, monto: ReturnType<typeof montoTras>, crudo: string, mas: Partial<Leido> = {}): Lectura => {
     if (!monto || !(monto.centimos > 0) || !crudo) return 'desconocido';
-    return { aviso, origen, sentido: 'sale', fecha: leerFecha(t, c.recibido), detalle: nombrar(crudo), propia: false, ...monto, ...mas };
+    return { aviso, origen, sentido: 'sale', fecha: leerFecha(t, c.recibido), detalle: nombrar(crudo), propia: false, terminacion: null, haciaTerminacion: null, haciaYape: false, ...monto, ...mas };
   };
 
   if (origen === 'Yape') {
@@ -103,7 +107,7 @@ export function leerAviso(c: Correo, titular: string): Lectura {
     if (/Realizaste un consumo de/i.test(t)) {
       // Se lee del texto original porque limpiar() quita los asteriscos de "IZI*COMERCIO".
       const comercio = entre(t, 'Empresa', 'N[uú]mero de operaci|¿No reconoces');
-      return armar('bcp-consumo', montoTras(t, 'Realizaste un consumo de'), comercio, { propia: /^PLIN-/i.test(comercio) && mismaPersona(comercio.slice(5), titular) });
+      return armar('bcp-consumo', montoTras(t, 'Realizaste un consumo de'), comercio, { terminacion: digitos('N[uú]mero de Tarjeta de D[eé]bito'), propia: /^PLIN-/i.test(comercio) && mismaPersona(comercio.slice(5), titular) });
     }
     if (/Recibiste un yapeo de/i.test(t)) {
       const quien = entre(t, 'Enviado por', '¿No reconoces|N[uú]mero de operaci');
@@ -113,25 +117,25 @@ export function leerAviso(c: Correo, titular: string): Lectura {
       return armar('bcp-wardadito', montoTras(t, 'Realizaste un retiro de'), `Retiro de ${entre(t, 'Origen', 'Destino') || 'Wardadito'}`, { sentido: 'entra', propia: true });
     if (/Realizaste una transferencia de/i.test(t)) {
       const monto = montoTras(t, 'Total cobrado al tipo de cambio') ?? montoTras(t, 'Realizaste una transferencia de');
-      if (/Transferencia entre mis cuentas/i.test(t)) return armar('bcp-propia', monto, 'Entre mis cuentas', { propia: true });
+      if (/Transferencia entre mis cuentas/i.test(t)) return armar('bcp-propia', monto, 'Entre mis cuentas', { propia: true, terminacion: digitos('Desde'), haciaTerminacion: digitos('Enviado a') });
       const para = /Enviado a ([^\d]{3,}?) \d{3,4}\b/i.exec(t)?.[1]?.trim() ?? '';
-      return armar('bcp-transferencia', monto, para, { propia: mismaPersona(para, titular) });
+      return armar('bcp-transferencia', monto, para, { terminacion: digitos('Desde'), propia: mismaPersona(para, titular) });
     }
   }
 
   if (origen === 'BBVA') {
     const plin = new RegExp(`Plineaste ${MONTO} a (.+?) Detalles de tu plineo`, 'i').exec(t);
-    if (plin) return armar('bbva-plin', montoTras(t, 'Plineaste'), plin[3]!, { propia: mismaPersona(plin[3]!, titular) });
+    if (plin) return armar('bbva-plin', montoTras(t, 'Plineaste'), plin[3]!, { propia: mismaPersona(plin[3]!, titular), haciaYape: /Destino: ?Yape/i.test(t) });
     if (/Has realizado el siguiente consumo/i.test(t)) {
       const m = /Monto: ?([\d.,]+) Moneda: ?(\w{3})/i.exec(t);
-      return armar('bbva-consumo', m && ['PEN', 'USD'].includes(m[2]!) ? convertir(aCentimos(m[1]!), m[2] === 'USD') : null, entre(t, 'Comercio', 'Monto:'));
+      return armar('bbva-consumo', m && ['PEN', 'USD'].includes(m[2]!) ? convertir(aCentimos(m[1]!), m[2] === 'USD') : null, entre(t, 'Comercio', 'Monto:'), { terminacion: digitos('terminada en') });
     }
     const operacion = /realizado con [eé]xito la operaci[oó]n: ?(.{0,40})/i.exec(t)?.[1] ?? '';
     const cargado = montoTras(t, 'Importe cargado');
-    if (/^Pagar con QR/i.test(operacion)) return armar('bbva-qr', montoTras(t, 'Importe pagado'), entre(t, 'Comercio', 'Forma de pago'));
-    if (/^Pagar servicio/i.test(operacion)) return armar('bbva-servicio', cargado, entre(t, 'Nombre de servicio', 'Descripci').replace(/^PLIN /i, ''));
-    if (/^Pagar tarjetas propias/i.test(operacion)) return armar('bbva-tarjeta', cargado, 'Pago de mi tarjeta', { propia: true });
-    if (/^Transferencia a cuentas propias/i.test(operacion)) return armar('bbva-propia', cargado, 'Entre mis cuentas', { propia: true });
+    if (/^Pagar con QR/i.test(operacion)) return armar('bbva-qr', montoTras(t, 'Importe pagado'), entre(t, 'Comercio', 'Forma de pago'), { terminacion: digitos('N[uú]mero de tarjeta') });
+    if (/^Pagar servicio/i.test(operacion)) return armar('bbva-servicio', cargado, entre(t, 'Nombre de servicio', 'Descripci').replace(/^PLIN /i, ''), { terminacion: digitos('Cargo en cuenta') });
+    if (/^Pagar tarjetas propias/i.test(operacion)) return armar('bbva-tarjeta', cargado, 'Pago de mi tarjeta', { propia: true, terminacion: digitos('Cuenta de origen'), haciaTerminacion: digitos('N[uú]mero de tarjeta') });
+    if (/^Transferencia a cuentas propias/i.test(operacion)) return armar('bbva-propia', cargado, 'Entre mis cuentas', { propia: true, terminacion: digitos('Cuenta de origen'), haciaTerminacion: digitos('Cuenta de destino') });
   }
   return new RegExp(MONTO).test(t) && /N[uú]mero de operaci/i.test(t) ? 'desconocido' : 'ignorado';
 }

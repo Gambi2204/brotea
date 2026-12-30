@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { describe, expect, it } from 'vitest';
+import { ubicar } from '../src/compartido/cuentas';
+import type { Cuenta } from '../src/compartido/dominio';
 import { REMITENTES, comparar, leerAviso, mismaPersona, nombrar, type Leido } from '../src/compartido/avisos';
 
 // Todos los nombres, montos y números son inventados.
@@ -103,4 +105,37 @@ describe('script de Gmail', () => {
     expect(() => x.entorno.conectar()).toThrow(/500/);
     expect(x.memoria.DESDE).not.toBe('3000');
   });
+});
+
+describe('cuenta de cada aviso', () => {
+  const cuenta = (id: string, banco: string, tipo: Cuenta['tipo'] = 'debito', mas: Partial<Cuenta> = {}): Cuenta =>
+    ({ id, banco, nombre: id, tipo, saldo: 0, linea: null, terminaciones: [], yape: false, desde: '', creado: '', ...mas });
+  const mias = [cuenta('bcp', 'BCP', 'debito', { yape: true }), cuenta('bbva', 'BBVA', 'debito', { terminaciones: ['0001'] }), cuenta('credito', 'BBVA', 'credito', { terminaciones: ['0002'] })];
+  const donde = (de: string, texto: string, cuentas = mias) => ubicar(leer(de, texto) as Leido, cuentas);
+  const consumo = (t: string) => `Has realizado el siguiente consumo: Comercio: TAMBO Monto: 9.43 Moneda: PEN Fecha: 24/12/2026 Este se cargará a tu tarjeta terminada en *${t} Si no hiciste`;
+
+  it('Yape sale de la cuenta que la persona le asoció', () => {
+    const yapeo = 'Acabas de yapear Monto de yapeo S/ 5 Yapero ANA Tu número de celular X Nombre del Beneficiario ROSA FLORES T. Nº de operación 1';
+    expect(donde(YAPE, yapeo)).toEqual({ cuenta: 'bcp', destino: null });
+    expect(donde(YAPE, yapeo, [cuenta('scotia', 'Scotiabank', 'debito', { yape: true })]).cuenta).toBe('scotia');
+    expect(donde(YAPE, yapeo, [cuenta('suelta', 'Yape')]).cuenta).toBe('suelta');
+  });
+  it('distingue débito de crédito por los 4 dígitos y, si no los conoce, no adivina', () => {
+    expect(donde(BBVA, consumo('0001')).cuenta).toBe('bbva');
+    expect(donde(BBVA, consumo('0002')).cuenta).toBe('credito');
+    expect(donde(BBVA, consumo('0009')).cuenta).toBeNull();
+    expect(leer(BBVA, consumo('0009'))).toMatchObject({ terminacion: '0009' });
+  });
+  it('un plineo nunca sale de la tarjeta de crédito, y a mi Yape llega a su cuenta', () => {
+    expect(donde(BBVA, 'Plineaste S/ 20 a Ana M Quispe R Detalles de tu plineo Destino: Yape')).toEqual({ cuenta: 'bbva', destino: 'bcp' });
+    expect(donde(BBVA, 'Plineaste S/ 20 a Luis Soto Detalles de tu plineo Destino: Yape')).toEqual({ cuenta: 'bbva', destino: null });
+  });
+  it('pagar la tarjeta pasa del débito al crédito', () =>
+    expect(donde(BBVA, 'Has realizado con éxito la operación: Pagar tarjetas propias Importe cargado S/ 44.00 Cuenta de origen • 0001 Número de tarjeta • 0002 Recuerda')).toEqual({ cuenta: 'bbva', destino: 'credito' }));
+  it('entre mis cuentas del mismo banco usa las dos terminaciones', () => {
+    const dos = [cuenta('a', 'BCP', 'debito', { terminaciones: ['0003'] }), cuenta('b', 'BCP', 'debito', { terminaciones: ['0004'] })];
+    expect(donde(BCP, 'Realizaste una transferencia de S/ 10.00 desde tu Cuenta digital. Operación realizada Transferencia entre mis cuentas Enviado a **** 0004 Desde Cuenta digital **** 0003 Enviado a Cuenta digital **** 0004', dos)).toEqual({ cuenta: 'a', destino: 'b' });
+  });
+  it('lee la terminación de la tarjeta de débito BCP', () =>
+    expect(leer(BCP, 'Realizaste un consumo de S/ 9.00 con tu Tarjeta Número de Tarjeta de Débito *************0005* Empresa TAMBO Número de operación 1')).toMatchObject({ terminacion: '0005' }));
 });

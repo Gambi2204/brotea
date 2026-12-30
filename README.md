@@ -15,6 +15,7 @@ Finanzas personales en soles. Tus gastos llegan desde los avisos del banco, los 
 
 - **Por clasificar:** anota solo el monto y decide la categoría después. Recuerda cada comercio para la próxima vez.
 - **Desde el correo:** lee los avisos de Yape, BCP y BBVA y anota los movimientos por ti.
+- **Mis cuentas:** agrega tus bancos, billeteras, efectivo y tarjetas de crédito con su saldo de hoy. Cada movimiento lo actualiza, y ves cuánto tienes y cuánto debes.
 - **Metas:** cada una crece según lo ahorrado y calcula cuándo llegas a tu ritmo.
 - **Niveles:** la experiencia ganada no se pierde, aunque retires dinero de una meta.
 - **Entre mis cuentas:** pasar dinero de un banco a otro no cuenta como gasto ni ingreso.
@@ -60,6 +61,8 @@ Un script en el Gmail de cada persona (`correo/Codigo.gs`) busca cada 10 minutos
 - El script tiene permiso de solo lectura y no envía códigos de seguridad ni estados de cuenta.
 - El servidor extrae monto, fecha y comercio con reglas fijas. No guarda el texto del correo ni lo manda a otro servicio.
 - Si el banco avisa dos veces del mismo pago, queda uno. Si hay duda, pregunta.
+- Los últimos 4 dígitos del aviso dicen de qué cuenta salió el pago. Si no los reconoce, pregunta una vez. Nunca pide el número completo.
+- De otros bancos puedes llevar el saldo anotando a mano, hasta que alguien agregue la lectura de sus avisos.
 - Los consumos en dólares entran con un cambio de referencia y quedan pendientes para corregir el monto.
 
 ¿Tu banco no está o cambió su formato? La [guía para colaborar](CONTRIBUTING.md) explica cómo agregarlo.

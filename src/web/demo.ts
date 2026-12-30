@@ -1,5 +1,5 @@
 import {
-  claveDe, hoyEnLima, moverMes, sumarDias, type Aporte, type Logro, type Meta, type Movimiento, type Planta, type Sentido,
+  claveDe, hoyEnLima, moverMes, sumarDias, type Aporte, type Cuenta, type Logro, type Meta, type Movimiento, type Planta, type Sentido, type TipoCuenta,
 } from '../compartido/dominio';
 import { crearApi } from '../servidor/api';
 import { AlmacenMemoria, datosVacios, type Datos } from '../servidor/almacenMemoria';
@@ -7,15 +7,25 @@ import { importar } from '../servidor/importar';
 import { TITULAR, avisosDeEjemplo } from './avisosEjemplo';
 import type { Pedir } from './cliente';
 
-const LLAVE = 'brotea-demo-2';
+const LLAVE = 'brotea-demo-3';
+
+const CUENTA: Record<string, string> = { BCP: 'cta-bcp', Yape: 'cta-bcp', BBVA: 'cta-credito', Interbank: 'cta-interbank' };
 
 function ejemplo(hoy: string): Datos {
   const d = datosVacios();
+  const cuenta = (id: string, banco: string, nombre: string, tipo: TipoCuenta, soles: number, mas: Partial<Cuenta> = {}) => d.cuentas.push({
+    id, banco, nombre, tipo, saldo: Math.round(soles * 100), linea: null, terminaciones: [], yape: false, desde: new Date().toISOString(), creado: `2026-01-01T00:00:0${d.cuentas.length}Z`, ...mas,
+  });
+  cuenta('cta-bcp', 'BCP', 'BCP', 'debito', 742.3, { yape: true });
+  cuenta('cta-interbank', 'Interbank', 'Interbank', 'debito', 318.6);
+  cuenta('cta-credito', 'BBVA', 'BBVA crédito', 'credito', -486.2, { linea: 200_000 });
+  cuenta('cta-efectivo', '', 'Efectivo', 'efectivo', 65);
   let n = 0;
   const id = () => `ej-${++n}`;
   const mov = (fecha: string, sentido: Sentido, soles: number, detalle: string, categoria: string | null, origen: string) => {
     if (fecha <= hoy) d.movimientos.push({
       id: id(), sentido, centimos: Math.round(soles * 100), fecha, detalle, clave: claveDe(detalle), categoria, origen, creado: `${fecha}T12:00:00Z`, aviso: null, doble: null,
+      cuenta: CUENTA[origen] ?? null, destino: null, terminacion: null,
     } satisfies Movimiento);
   };
   const mes = hoy.slice(0, 7);

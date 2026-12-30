@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { CATEGORIAS, dinero, moverMes, type Dudoso, type Estado, type Logro, type Movimiento, type Sentido } from '../compartido/dominio';
+import { CATEGORIAS, PROPIA, dinero, moverMes, type Cuenta as CuentaPropia, type Dudoso, type Estado, type Logro, type Movimiento, type Sentido } from '../compartido/dominio';
 import { DialogoCorreo } from './Correo';
+import { Cuentas, FormCuenta } from './Cuentas';
 import { ErrorPedido, enviar, type Pedir } from './cliente';
 import { DetalleMeta, Dialogo, FormMeta, FormMovimiento, type Ejecutar } from './Dialogos';
 import { Jardin } from './Jardin';
 import { fechaCorta, nombreMes } from './texto';
 
 type Vista = 'inicio' | 'clasificar' | 'movimientos';
-type Ventana = { tipo: 'movimiento'; id?: string } | { tipo: 'meta'; id: string } | { tipo: 'editar-meta'; id?: string } | { tipo: 'progreso' } | { tipo: 'correo' } | null;
+type Ventana = { tipo: 'movimiento'; id?: string } | { tipo: 'meta'; id: string } | { tipo: 'editar-meta'; id?: string } | { tipo: 'progreso' } | { tipo: 'correo' } | { tipo: 'cuenta'; id?: string; vez?: number } | null;
 interface Aviso { texto: string; deshacer?: () => void; fiesta?: boolean }
 
 const VISTAS: [Vista, string, string][] = [
@@ -19,10 +20,11 @@ const vistaActual = (): Vista => VISTAS.find(([v]) => v === location.hash.slice(
 const nombreCategoria = (s: Sentido, c: string | null) => (c ? CATEGORIAS[s][c] ?? c : 'Por clasificar');
 const tituloDe = (m: Movimiento) => m.detalle || (m.sentido === 'sale' ? 'Gasto sin detalle' : 'Ingreso sin detalle');
 
-function Fila({ m, hoy, abrir }: { m: Movimiento; hoy: string; abrir: () => void }) {
+function Fila({ m, hoy, abrir, cuentas }: { cuentas: CuentaPropia[]; m: Movimiento; hoy: string; abrir: () => void }) {
+  const de = cuentas.find((c) => c.id === m.cuenta)?.nombre, a = cuentas.find((c) => c.id === m.destino)?.nombre;
   return (
     <li><button className="mov" onClick={abrir}>
-      <span><b>{tituloDe(m)}</b><small className={m.categoria ? '' : 'falta'}>{nombreCategoria(m.sentido, m.categoria)}</small></span>
+      <span><b>{tituloDe(m)}</b><small><i className={m.categoria ? '' : 'falta'}>{nombreCategoria(m.sentido, m.categoria)}</i>{de && `, ${de}`}{a && ` a ${a}`}</small></span>
       <span><b className={m.sentido === 'entra' ? 'mas-plata' : ''}>{m.sentido === 'entra' ? '+' : '-'}{dinero(m.centimos)}</b><small>{fechaCorta(m.fecha, hoy)}</small></span>
     </button></li>
   );
@@ -44,33 +46,38 @@ function Repetido({ d, hoy, resolver }: { d: Dudoso; hoy: string; resolver: (d: 
   );
 }
 
-function Clasificar({ e, ejecutar, abrir, resolver, traer }: { resolver: (d: Dudoso, mismo: boolean) => Promise<unknown>; traer: () => void; e: Estado; ejecutar: (m: Movimiento, categoria: string, recordar: boolean) => Promise<unknown>; abrir: (id: string) => void }) {
+function Clasificar({ e, ejecutar, abrir, resolver, traer }: { resolver: (d: Dudoso, mismo: boolean) => Promise<unknown>; traer: () => void; e: Estado; ejecutar: (m: Movimiento, categoria: string, recordar: boolean, destino?: string) => Promise<unknown>; abrir: (id: string) => void }) {
   const [elegido, setElegido] = useState<string | null>(null);
-  const [recordar, setRecordar] = useState(true), [ocupado, setOcupado] = useState(false);
+  const [recordar, setRecordar] = useState(true), [ocupado, setOcupado] = useState(false), [pasa, setPasa] = useState(false);
   const m = e.pendientes.find((p) => p.id === elegido) ?? e.pendientes[0];
   const dudoso = e.dudosos[0];
   if (dudoso) return <Repetido key={dudoso.nuevo.id} d={dudoso} hoy={e.hoy} resolver={resolver} />;
   if (!m) return <div className="vacio"><h1>Todo clasificado</h1><p>Cuando anotes algo sin categoría, aparecerá aquí para que lo decidas con un toque.</p><button className="boton claro" onClick={traer}>Traer del correo</button></div>;
   const iguales = m.clave ? e.pendientes.filter((p) => p.id !== m.id && p.clave === m.clave && p.sentido === m.sentido).length : 0;
-  const elegir = async (c: string) => {
+  const destinos = e.cuentas.filter((c) => c.id !== m.cuenta);
+  const elegir = async (c: string, destino?: string) => {
     if (ocupado) return;
+    // Para mover los dos saldos hace falta saber a cuál de sus cuentas pasó.
+    if (c === PROPIA && m.sentido === 'sale' && !pasa && destinos.length && !m.destino) return setPasa(true);
     setOcupado(true);
-    await ejecutar(m, c, recordar && Boolean(m.clave));
-    setElegido(null); setRecordar(true); setOcupado(false);
+    await ejecutar(m, c, recordar && Boolean(m.clave), destino);
+    setPasa(false); setElegido(null); setRecordar(true); setOcupado(false);
   };
   return (
     <div className="clasificar">
       <section className="tarjeta" aria-live="polite">
-        <h1 className={m.sentido}>{m.sentido === 'sale' ? '¿En qué se fue?' : '¿De dónde vino?'}</h1>
+        <h1 className={m.sentido}>{pasa ? '¿A cuál pasó?' : m.sentido === 'sale' ? '¿En qué se fue?' : '¿De dónde vino?'}</h1>
         <p className={`grande ${m.sentido}`}>{dinero(m.centimos)}</p>
         <p><b>{tituloDe(m)}</b><br />{fechaCorta(m.fecha, e.hoy)}{m.origen !== 'manual' && `, por ${m.origen}`}</p>
-        <div className="opciones">{Object.entries(CATEGORIAS[m.sentido]).map(([k, v]) => <button key={k} disabled={ocupado} onClick={() => elegir(k)}>{v}</button>)}</div>
+        {pasa ? <div className="opciones">{destinos.map((c) => <button key={c.id} disabled={ocupado} onClick={() => elegir(PROPIA, c.id)}>{c.nombre}</button>)}
+          <button disabled={ocupado} onClick={() => elegir(PROPIA)}>Otra mía</button><button className="volver" onClick={() => setPasa(false)}>Volver</button></div>
+        : <div className="opciones">{Object.entries(CATEGORIAS[m.sentido]).map(([k, v]) => <button key={k} disabled={ocupado} onClick={() => elegir(k)}>{v}</button>)}</div>}
         {m.clave && <label className="casilla"><input id="recordar" type="checkbox" checked={recordar} onChange={(x) => setRecordar(x.target.checked)} />
           <span>Recordar para la próxima{iguales > 0 && `, y aplicar a ${iguales === 1 ? 'otro igual' : `otros ${iguales} iguales`}`}</span></label>}
         <button className="enlace" onClick={() => abrir(m.id)}>Editar este movimiento</button>
       </section>
       {e.pendientes.length > 1 && <section><h2>Quedan {e.pendientes.length - 1} más</h2>
-        <ul className="lista">{e.pendientes.filter((p) => p.id !== m.id).map((p) => <Fila key={p.id} m={p} hoy={e.hoy} abrir={() => { setElegido(p.id); scrollTo({ top: 0 }); }} />)}</ul>
+        <ul className="lista">{e.pendientes.filter((p) => p.id !== m.id).map((p) => <Fila key={p.id} m={p} cuentas={e.cuentas} hoy={e.hoy} abrir={() => { setPasa(false); setElegido(p.id); scrollTo({ top: 0 }); }} />)}</ul>
       </section>}
     </div>
   );
@@ -90,7 +97,7 @@ function Resumen({ e }: { e: Estado }) {
   return (
     <>
       <dl className="cifras">
-        <div className="principal"><dt>{libre < 0 ? 'Te pasaste por' : 'Te queda libre'}</dt><dd>{dinero(Math.abs(libre))}</dd></div>
+        <div className="principal"><dt>{libre < 0 ? 'Te pasaste por' : 'Te queda libre'}</dt><dd className={libre < 0 ? 'sale' : libre > 0 ? 'entra' : ''}>{dinero(Math.abs(libre))}</dd></div>
         <div><dt>Entró</dt><dd>{dinero(entra)}</dd></div>
         <div><dt>Salió</dt><dd>{dinero(sale)}</dd></div>
         <div><dt>{separado < 0 ? 'Retirado de metas' : 'Para tus metas'}</dt><dd>{dinero(Math.abs(separado))}</dd></div>
@@ -153,9 +160,9 @@ export function App({ pedir, reiniciar, traerCorreos, salir }: { traerCorreos?: 
   const ejecutar: Ejecutar = (metodo, ruta, cuerpo, texto = 'Listo') => mandar(metodo, ruta, cuerpo, () => ({ texto }));
   const borrarMovimiento = (m: Movimiento) => mandar('DELETE', `/movimientos/${m.id}`, undefined, () => ({
     texto: 'Movimiento borrado',
-    deshacer: () => ejecutar('POST', '/movimientos', { sentido: m.sentido, centimos: m.centimos, fecha: m.fecha, detalle: m.detalle, categoria: m.categoria }, 'Movimiento recuperado'),
+    deshacer: () => ejecutar('POST', '/movimientos', { sentido: m.sentido, centimos: m.centimos, fecha: m.fecha, detalle: m.detalle, categoria: m.categoria, cuenta: m.cuenta, destino: m.destino }, 'Movimiento recuperado'),
   }));
-  const clasificar = (m: Movimiento, categoria: string, recordar: boolean) => mandar('POST', `/movimientos/${m.id}/clasificar`, { categoria, recordar },
+  const clasificar = (m: Movimiento, categoria: string, recordar: boolean, destino?: string) => mandar('POST', `/movimientos/${m.id}/clasificar`, { categoria, recordar, destino },
     (r) => ({ texto: `${nombreCategoria(m.sentido, categoria)}${r.otros ? `, y ${r.otros} más` : ''}` }));
 
   const resolver = (d: Dudoso, mismo: boolean) => mandar('POST', `/movimientos/${d.nuevo.id}/doble`, { mismo }, () => ({ texto: mismo ? 'Quedó uno solo' : 'Quedaron los dos' }));
@@ -171,6 +178,7 @@ export function App({ pedir, reiniciar, traerCorreos, salir }: { traerCorreos?: 
 
   const cerrar = () => setVentana(null);
   const id = ventana && 'id' in ventana ? ventana.id : undefined;
+  const cuenta = e.cuentas.find((c) => c.id === id);
   const meta = e.metas.find((m) => m.id === id);
   const movimiento = [...e.movimientos, ...e.pendientes].find((m) => m.id === id);
   const n = e.nivel, faltan = new Set([...e.pendientes, ...e.dudosos.map((d) => d.nuevo)].map((m) => m.id)).size;
@@ -194,24 +202,26 @@ export function App({ pedir, reiniciar, traerCorreos, salir }: { traerCorreos?: 
             <div className="mitad"><Meses e={e} cambiar={setMes} /><Resumen e={e} /></div>
             <div className="mitad">
               {faltan > 0 && <a className="llamado" href="#clasificar"><span><b>{faltan === 1 ? '1 movimiento' : `${faltan} movimientos`} por revisar</b>Un toque y listo</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5L16 12L9 19" /></svg></a>}
+              <Cuentas cuentas={e.cuentas} sinCuenta={e.sinCuenta} ejecutar={ejecutar} abrir={(x) => setVentana({ tipo: 'cuenta', id: x })} />
               <div className="titulo"><h2>Últimos movimientos</h2><button className="enlace" onClick={() => setVentana({ tipo: 'correo' })}>Traer del correo</button></div>
-              {e.movimientos.length === 0 ? <p>Todavía no hay movimientos en este mes.</p> : <ul className="lista">{e.movimientos.slice(0, 7).map((m) => <Fila key={m.id} m={m} hoy={e.hoy} abrir={() => setVentana({ tipo: 'movimiento', id: m.id })} />)}</ul>}
+              {e.movimientos.length === 0 ? <p>Todavía no hay movimientos en este mes.</p> : <ul className="lista">{e.movimientos.slice(0, 7).map((m) => <Fila key={m.id} m={m} cuentas={e.cuentas} hoy={e.hoy} abrir={() => setVentana({ tipo: 'movimiento', id: m.id })} />)}</ul>}
               {e.movimientos.length > 7 && <a className="enlace" href="#movimientos">Ver los {e.movimientos.length} del mes</a>}
             </div>
           </div>
         </>}
         {vista === 'clasificar' && <div className="ancho angosto"><Clasificar e={e} resolver={resolver} traer={() => setVentana({ tipo: 'correo' })} ejecutar={clasificar} abrir={(x) => setVentana({ tipo: 'movimiento', id: x })} /></div>}
         {vista === 'movimientos' && <div className="ancho angosto"><Meses e={e} cambiar={setMes} />
-          {e.movimientos.length === 0 ? <p>No hay movimientos en este mes.</p> : <ul className="lista">{e.movimientos.map((m) => <Fila key={m.id} m={m} hoy={e.hoy} abrir={() => setVentana({ tipo: 'movimiento', id: m.id })} />)}</ul>}
+          {e.movimientos.length === 0 ? <p>No hay movimientos en este mes.</p> : <ul className="lista">{e.movimientos.map((m) => <Fila key={m.id} m={m} cuentas={e.cuentas} hoy={e.hoy} abrir={() => setVentana({ tipo: 'movimiento', id: m.id })} />)}</ul>}
         </div>}
         <p className="ancho pie">{reiniciar
           ? <>Datos de ejemplo, guardados solo en este navegador. <button className="enlace" onClick={() => { reiniciar(); setMes(undefined); void cargar(); setAviso({ texto: 'Datos de ejemplo restaurados' }); }}>Empezar de nuevo</button></>
           : <>Hola, {e.usuario.nombre}.</>}</p>
       </main>
 
-      {ventana?.tipo === 'movimiento' && (!id || movimiento) && <FormMovimiento actual={movimiento} hoy={e.hoy} ejecutar={ejecutar} cerrar={cerrar} borrar={borrarMovimiento} />}
+      {ventana?.tipo === 'movimiento' && (!id || movimiento) && <FormMovimiento actual={movimiento} cuentas={e.cuentas} hoy={e.hoy} ejecutar={ejecutar} cerrar={cerrar} borrar={borrarMovimiento} />}
       {ventana?.tipo === 'meta' && meta && <DetalleMeta meta={meta} hoy={e.hoy} ejecutar={ejecutar} cerrar={cerrar} editar={() => setVentana({ tipo: 'editar-meta', id: meta.id })} />}
       {ventana?.tipo === 'editar-meta' && <FormMeta key={id ?? 'nueva'} actual={meta} ejecutar={ejecutar} cerrar={cerrar} />}
+      {ventana?.tipo === 'cuenta' && (!id || cuenta) && <FormCuenta key={id ?? `nueva-${ventana.vez ?? 0}`} actual={cuenta} cuentas={e.cuentas} ejecutar={ejecutar} cerrar={cerrar} otra={() => setVentana({ tipo: 'cuenta', vez: (ventana.vez ?? 0) + 1 })} />}
       {ventana?.tipo === 'correo' && <DialogoCorreo cerrar={() => { cerrar(); void cargar(); }} probar={probarCorreos} />}
       {ventana?.tipo === 'progreso' && <Dialogo titulo={`Nivel ${n.nivel}`} cerrar={cerrar}>
         <div className="barra"><i style={{ width: `${((n.xp - n.desde) / (n.hasta - n.desde)) * 100}%` }} /></div>

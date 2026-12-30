@@ -1,9 +1,10 @@
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 import {
-  CATEGORIAS, ETAPAS, PROPIA, claveDe, fechaValida, nivelDe, verMeta,
-  type Estado, type Logro, type Meta, type Movimiento, type Sentido,
+  CATEGORIAS, ETAPAS, PROPIA, claveDe, fechaValida, hoyEnLima, nivelDe, verMeta,
+  type Cuenta, type CuentaVista, type Estado, type Logro, type Meta, type Movimiento, type Sentido,
 } from '../compartido/dominio';
+import { nombreDeBanco, saldoActual } from '../compartido/cuentas';
 import type { Almacen } from './almacen';
 
 z.config({ jitless: true }); // sin eval: lo exigen las políticas de seguridad de contenido
@@ -23,14 +24,29 @@ const esquemaMovimiento = z.object({
   sentido: z.enum(['entra', 'sale']), centimos, fecha,
   detalle: z.string().trim().max(120),
   categoria: z.string().nullable(),
+  cuenta: z.string().nullish(), destino: z.string().nullish(),
 }).refine((m) => m.categoria === null || esCategoria(m.sentido, m.categoria), 'Esa categoría no existe');
-const esquemaClasificar = z.object({ categoria: z.string(), recordar: z.boolean() });
+const esquemaClasificar = z.object({ categoria: z.string(), recordar: z.boolean(), destino: z.string().nullish() });
+const terminacion = z.string().regex(/^\d{4}$/, 'Pon solo los últimos 4 dígitos');
+const esquemaCuenta = z.object({
+  nombre: z.string().trim().min(1, 'Ponle un nombre a la cuenta').max(40),
+  banco: z.string().trim().max(40), tipo: z.enum(['debito', 'credito', 'efectivo']),
+  /** Lo que hay ahora o, en una tarjeta de crédito, lo que se debe. null: no cambiarlo. */
+  monto: z.number().int().min(0).max(99_999_999_999).nullable(),
+  linea: centimos.nullable(), terminaciones: z.array(terminacion).max(6), yape: z.boolean(),
+}).refine((c) => c.tipo === 'efectivo' || c.banco, 'Elige el banco o la app');
 const esquemaMeta = z.object({
   nombre: z.string().trim().min(1, 'Ponle un nombre a la meta').max(60),
   objetivo: centimos, limite: fecha.nullable(),
   planta: z.enum(['flor', 'cactus', 'arbusto', 'arbol']),
 });
 const esquemaAporte = z.object({ centimos: z.number().int().refine((n) => n !== 0 && Math.abs(n) <= 99_999_999_999), fecha });
+
+/** Quita lo que no aplica a cada tipo de cuenta. */
+const ordenar = (d: Omit<z.infer<typeof esquemaCuenta>, 'monto'>) => ({
+  ...d, banco: d.tipo === 'efectivo' ? '' : nombreDeBanco(d.banco), linea: d.tipo === 'credito' ? d.linea : null,
+  yape: d.yape && d.tipo === 'debito', terminaciones: d.tipo === 'efectivo' ? [] : [...new Set(d.terminaciones)],
+});
 
 class ErrorApi extends Error { constructor(public estado: 400 | 401 | 404 | 409, mensaje: string) { super(mensaje); } }
 
@@ -84,14 +100,44 @@ export function crearApi({ persona, hoy }: Opciones) {
     if (!m) throw new ErrorApi(404, 'Ese movimiento ya no existe');
     return m;
   };
+  const verCuentas = async (a: Almacen): Promise<CuentaVista[]> => {
+    const cuentas = await a.cuentas();
+    if (!cuentas.length) return [];
+    const desde = cuentas.map((c) => hoyEnLima(new Date(c.desde))).sort()[0]!;
+    const movimientos = await a.movimientosConCuenta(desde);
+    return cuentas.map((c) => ({ ...c, actual: saldoActual(c, movimientos) }));
+  };
+  /** Solo acepta cuentas de la misma persona; el destino solo tiene sentido al pasar dinero entre ellas. */
+  const revisarCuentas = async (a: Almacen, m: { sentido: Sentido; categoria: string | null; cuenta: string | null; destino: string | null }) => {
+    const destino = m.categoria === PROPIA && m.sentido === 'sale' && m.destino !== m.cuenta ? m.destino : null;
+    if (m.cuenta || destino) {
+      const ids = (await a.cuentas()).map((c) => c.id);
+      if ([m.cuenta, destino].some((x) => x && !ids.includes(x))) throw new ErrorApi(400, 'Esa cuenta ya no existe');
+    }
+    return { cuenta: m.cuenta, destino };
+  };
+  const buscarCuenta = async (a: Almacen, id: string) => {
+    const c = (await a.cuentas()).find((x) => x.id === id);
+    if (!c) throw new ErrorApi(404, 'Esa cuenta ya no existe');
+    return c;
+  };
+  /** Yape usa una sola cuenta, y los avisos pendientes con esos dígitos pasan a la que los tiene. */
+  const alGuardarCuenta = async (a: Almacen, c: Cuenta) => {
+    for (const otra of await a.cuentas()) {
+      const terminaciones = otra.banco === c.banco ? otra.terminaciones.filter((t) => !c.terminaciones.includes(t)) : otra.terminaciones;
+      if (otra.id !== c.id && ((c.yape && otra.yape) || terminaciones.length < otra.terminaciones.length))
+        await a.cambiarCuenta({ ...otra, yape: otra.yape && !c.yape, terminaciones });
+    }
+    for (const t of c.terminaciones) await a.asignarTerminacion(c.id, c.banco, t);
+  };
   const noFuturo = (f: string) => { if (f > hoy()) throw new ErrorApi(400, 'La fecha no puede ser futura'); };
 
   api.get('/estado', async (c) => {
     const { nombre, almacen: a } = c.get('persona');
     const mes = c.req.query('mes') ?? hoy().slice(0, 7);
     if (!fechaValida(`${mes}-01`)) throw new ErrorApi(400, 'El mes no es válido');
-    const [movimientos, pendientes, dudosos, metas, aportes, logros] = await Promise.all([
-      a.movimientosDelMes(mes), a.pendientes(), a.dudosos(), a.metas(), a.aportes(), a.logros(),
+    const [movimientos, pendientes, dudosos, metas, aportes, logros, cuentas, sinCuenta] = await Promise.all([
+      a.movimientosDelMes(mes), a.pendientes(), a.dudosos(), a.metas(), a.aportes(), a.logros(), verCuentas(a), a.sinCuenta(),
     ]);
     const cuentan = movimientos.filter((m) => m.categoria !== PROPIA);
     const total = (s: Sentido) => cuentan.filter((m) => m.sentido === s).reduce((t, m) => t + m.centimos, 0);
@@ -101,7 +147,8 @@ export function crearApi({ persona, hoy }: Opciones) {
       suma.set(k, (suma.get(k) ?? 0) + m.centimos);
     }
     return c.json<Estado>({
-      usuario: { nombre }, mes, hoy: hoy(), movimientos, pendientes, dudosos, logros,
+      usuario: { nombre }, mes, hoy: hoy(), movimientos, pendientes, dudosos, logros, cuentas,
+      sinCuenta: sinCuenta.filter((s) => cuentas.some((c) => c.banco === s.origen)),
       resumen: {
         entra: total('entra'), sale: total('sale'),
         separado: aportes.filter((x) => x.fecha.startsWith(mes)).reduce((t, x) => t + x.centimos, 0),
@@ -118,7 +165,7 @@ export function crearApi({ persona, hoy }: Opciones) {
     noFuturo(d.fecha);
     const clave = claveDe(d.detalle);
     const categoria = d.categoria ?? (clave ? await a.regla(d.sentido, clave) : null);
-    const m: Movimiento = { ...d, clave, categoria, id: crypto.randomUUID(), origen: 'manual', creado: new Date().toISOString(), aviso: null, doble: null };
+    const m: Movimiento = { ...d, ...await revisarCuentas(a, { ...d, categoria, cuenta: d.cuenta ?? null, destino: d.destino ?? null }), terminacion: null, clave, categoria, id: crypto.randomUUID(), origen: 'manual', creado: new Date().toISOString(), aviso: null, doble: null };
     await a.crearMovimiento(m);
     return c.json({ movimiento: m, logros: await premiarClasificacion(a) }, 201);
   });
@@ -126,7 +173,9 @@ export function crearApi({ persona, hoy }: Opciones) {
     const { almacen: a } = c.get('persona');
     const d = await leer(c, esquemaMovimiento);
     noFuturo(d.fecha);
-    const m = { ...(await buscarMovimiento(a, c.req.param('id'))), ...d, clave: claveDe(d.detalle) };
+    const antes = await buscarMovimiento(a, c.req.param('id'));
+    const { cuenta = antes.cuenta, destino = antes.destino } = d;
+    const m: Movimiento = { ...antes, ...d, ...await revisarCuentas(a, { ...d, cuenta, destino }), clave: claveDe(d.detalle) };
     await a.cambiarMovimiento(m);
     return c.json({ movimiento: m, logros: await premiarClasificacion(a) });
   });
@@ -139,7 +188,7 @@ export function crearApi({ persona, hoy }: Opciones) {
     const d = await leer(c, esquemaClasificar);
     const m = await buscarMovimiento(a, c.req.param('id'));
     if (!esCategoria(m.sentido, d.categoria)) throw new ErrorApi(400, 'Esa categoría no existe');
-    await a.cambiarMovimiento({ ...m, categoria: d.categoria });
+    await a.cambiarMovimiento({ ...m, categoria: d.categoria, ...await revisarCuentas(a, { ...m, categoria: d.categoria, destino: d.destino ?? m.destino }) });
     let otros = 0;
     if (d.recordar && m.clave) {
       await a.guardarRegla(m.sentido, m.clave, d.categoria);
@@ -153,8 +202,48 @@ export function crearApi({ persona, hoy }: Opciones) {
     const { mismo } = await leer(c, z.object({ mismo: z.boolean() }));
     const m = await buscarMovimiento(a, c.req.param('id'));
     if (!m.doble) throw new ErrorApi(409, 'Eso ya se resolvió');
-    if (mismo) await a.borrarMovimiento(m.id);
+    if (mismo) {
+      const otro = await a.movimiento(m.doble);
+      if (otro && !otro.cuenta && m.cuenta) await a.cambiarMovimiento({ ...otro, cuenta: m.cuenta });
+      await a.borrarMovimiento(m.id);
+    }
     else await a.cambiarMovimiento({ ...m, doble: null });
+    return c.json({});
+  });
+
+  api.post('/cuentas', async (c) => {
+    const { almacen: a } = c.get('persona');
+    const { monto, ...d } = await leer(c, esquemaCuenta);
+    if (monto === null) throw new ErrorApi(400, 'Escribe cuánto hay ahora');
+    if ((await a.cuentas()).length >= 20) throw new ErrorApi(409, 'Puedes tener hasta 20 cuentas');
+    const ahora = new Date().toISOString();
+    const cuenta: Cuenta = { ...ordenar(d), saldo: d.tipo === 'credito' ? -monto : monto, id: crypto.randomUUID(), desde: ahora, creado: ahora };
+    await a.crearCuenta(cuenta);
+    await alGuardarCuenta(a, cuenta);
+    return c.json({ cuenta }, 201);
+  });
+  api.put('/cuentas/:id', async (c) => {
+    const { almacen: a } = c.get('persona');
+    const { monto, ...d } = await leer(c, esquemaCuenta);
+    const antes = await buscarCuenta(a, c.req.param('id'));
+    if (monto === null && (antes.tipo === 'credito') !== (d.tipo === 'credito')) throw new ErrorApi(400, 'Escribe cuánto hay ahora');
+    const saldo = monto === null ? {} : { saldo: d.tipo === 'credito' ? -monto : monto, desde: new Date().toISOString() };
+    const cuenta: Cuenta = { ...antes, ...ordenar(d), ...saldo };
+    await a.cambiarCuenta(cuenta);
+    await alGuardarCuenta(a, cuenta);
+    return c.json({ cuenta });
+  });
+  api.delete('/cuentas/:id', async (c) => {
+    if (!(await c.get('persona').almacen.borrarCuenta(c.req.param('id')))) throw new ErrorApi(404, 'Esa cuenta ya no existe');
+    return c.json({});
+  });
+  api.post('/cuentas/:id/terminaciones', async (c) => {
+    const { almacen: a } = c.get('persona');
+    const d = await leer(c, z.object({ terminacion }));
+    const antes = await buscarCuenta(a, c.req.param('id'));
+    const cuenta = { ...antes, terminaciones: [...new Set([...antes.terminaciones, d.terminacion])] };
+    await a.cambiarCuenta(cuenta);
+    await alGuardarCuenta(a, cuenta);
     return c.json({});
   });
 

@@ -43,6 +43,87 @@ describe.each([['D1', nuevoD1], ['memoria', async () => new AlmacenMemoria()]] a
   let almacen: Almacen;
   beforeEach(async () => { almacen = await nuevo(); pedir = cliente(almacen); });
 
+  const cuenta = (x = {}) => ({ nombre: 'BCP', banco: 'bcp', tipo: 'debito', monto: 15000, linea: null, terminaciones: [], yape: false, ...x });
+  const crear = async (x = {}) => (await pedir('POST', '/cuentas', cuenta(x))).datos.cuenta.id as string;
+  const saldos = async () => Object.fromEntries((await estado()).cuentas.map((c) => [c.nombre, c.actual]));
+  // Los movimientos de estas pruebas se fechan después del saldo inicial.
+  const luego = async (x = {}) => {
+    const m = { id: crypto.randomUUID(), sentido: 'sale', centimos: 1000, fecha: '2099-01-01', detalle: 'x', clave: 'x', categoria: null, origen: 'manual', creado: '2099-01-01T12:00:00Z', aviso: null, doble: null, cuenta: null, destino: null, terminacion: null, ...x };
+    await almacen.crearMovimiento(m as never);
+    return m.id;
+  };
+
+  it('el saldo de cada cuenta sigue a sus movimientos', async () => {
+    const bcp = await crear(), credito = await crear({ nombre: 'Crédito', banco: 'BBVA', tipo: 'credito', monto: 90_000, linea: 100_000 });
+    const vacia = await crear({ nombre: 'BBVA', banco: 'BBVA', monto: 54 });
+    expect(await saldos()).toEqual({ BCP: 15000, Crédito: -90_000, BBVA: 54 });
+    await luego({ cuenta: bcp });
+    await luego({ cuenta: vacia, sentido: 'entra', centimos: 500 });
+    await luego({ cuenta: credito, centimos: 2000 });
+    await luego({ cuenta: bcp, destino: credito, categoria: 'propia', centimos: 3000 });
+    // Lo anterior al saldo inicial ya estaba incluido en él.
+    await luego({ cuenta: bcp, fecha: '2020-01-01', creado: '2099-01-01T12:00:00Z' });
+    expect(await saldos()).toEqual({ BCP: 11000, Crédito: -89_000, BBVA: 554 });
+  });
+  it('un pase avisado al salir y al llegar no suma dos veces', async () => {
+    const a = await crear(), b = await crear({ nombre: 'B', banco: 'BBVA', monto: 0 });
+    await luego({ cuenta: a, destino: b, categoria: 'propia' });
+    await luego({ cuenta: b, sentido: 'entra', categoria: 'propia' });
+    expect(await saldos()).toEqual({ BCP: 14000, B: 1000 });
+    await luego({ cuenta: a, destino: b, categoria: 'propia' });
+    expect(await saldos()).toEqual({ BCP: 13000, B: 2000 });
+  });
+  it('corregir el saldo lo fija desde ahora; editar solo el nombre no lo toca', async () => {
+    const id = await crear();
+    await luego({ cuenta: id });
+    await pedir('PUT', `/cuentas/${id}`, cuenta({ nombre: 'Sueldo', monto: null }));
+    expect(await saldos()).toEqual({ Sueldo: 14000 });
+    await pedir('PUT', `/cuentas/${id}`, cuenta({ monto: 0 }));
+    expect((await estado()).cuentas[0]).toMatchObject({ saldo: 0, banco: 'BCP' });
+    expect((await pedir('PUT', `/cuentas/${id}`, cuenta({ tipo: 'credito', monto: null }))).estado).toBe(400);
+  });
+  it('valida las cuentas', async () => {
+    for (const x of [{ monto: null }, { monto: -1 }, { banco: '' }, { nombre: ' ' }, { terminaciones: ['4111111111111111'] }]) expect((await pedir('POST', '/cuentas', cuenta(x))).estado).toBe(400);
+    expect((await pedir('POST', '/movimientos', gasto({ cuenta: 'ajena' }))).estado).toBe(400);
+    expect((await pedir('PUT', '/cuentas/nada', cuenta())).estado).toBe(404);
+  });
+  it('solo una cuenta tiene Yape, y borrar una cuenta conserva sus movimientos', async () => {
+    const a = await crear({ yape: true });
+    await crear({ nombre: 'Otra', banco: 'Interbank', yape: true });
+    expect((await estado()).cuentas.map((c) => c.yape)).toEqual([false, true]);
+    const m = (await pedir('POST', '/movimientos', gasto({ cuenta: a }))).datos.movimiento;
+    expect(m.cuenta).toBe(a);
+    // Un cambio que no menciona la cuenta la conserva.
+    expect((await pedir('PUT', `/movimientos/${m.id}`, gasto({ detalle: 'Y' }))).datos.movimiento.cuenta).toBe(a);
+    await pedir('DELETE', `/cuentas/${a}`);
+    expect((await estado()).movimientos[0]).toMatchObject({ id: m.id, cuenta: null });
+  });
+  it('pregunta por una terminación nueva y asigna sus movimientos', async () => {
+    await luego({ origen: 'BBVA', terminacion: '0009' });
+    expect((await estado()).sinCuenta).toEqual([]);
+    const debito = await crear({ banco: 'BBVA', nombre: 'Débito', monto: 5000 });
+    await crear({ banco: 'BBVA', nombre: 'Crédito', tipo: 'credito', monto: 0 });
+    expect((await estado()).sinCuenta).toEqual([{ origen: 'BBVA', terminacion: '0009', n: 1 }]);
+    await pedir('POST', `/cuentas/${debito}/terminaciones`, { terminacion: '0009' });
+    expect((await estado()).sinCuenta).toEqual([]);
+    expect(await saldos()).toEqual({ Débito: 4000, Crédito: 0 });
+  });
+  it('al clasificar entre mis cuentas guarda a cuál pasó, y otra categoría lo quita', async () => {
+    const a = await crear(), b = await crear({ nombre: 'B', banco: 'BBVA' });
+    const m = (await pedir('POST', '/movimientos', gasto({ cuenta: a }))).datos.movimiento;
+    await pedir('POST', `/movimientos/${m.id}/clasificar`, { categoria: 'propia', recordar: false, destino: b });
+    expect((await estado()).movimientos[0]).toMatchObject({ destino: b });
+    await pedir('POST', `/movimientos/${m.id}/clasificar`, { categoria: 'comida', recordar: false });
+    expect((await estado()).movimientos[0]).toMatchObject({ destino: null });
+  });
+  it('los avisos importados caen en su cuenta', async () => {
+    const bcp = await crear({ yape: true }), bbva = await crear({ nombre: 'BBVA', banco: 'BBVA' });
+    await importar(almacen, avisosDeEjemplo(Date.parse(`${HOY}T20:00:00Z`)), TITULAR);
+    const { movimientos } = await estado();
+    expect(movimientos.find((m) => m.origen === 'Yape')?.cuenta).toBe(bcp);
+    expect(movimientos.find((m) => m.detalle === 'Ana M Quispe R')).toMatchObject({ cuenta: bbva, destino: bcp });
+  });
+
   it('importa correos: une los repetidos, respeta reglas y pregunta por los dudosos', async () => {
     const correos = avisosDeEjemplo(Date.parse(`${HOY}T20:00:00Z`));
     await pedir('POST', '/movimientos', gasto({ centimos: 850, detalle: 'Kiosko', categoria: 'comida' }));

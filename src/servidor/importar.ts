@@ -1,4 +1,5 @@
 import { adivinar, comparar, leerAviso, type Correo } from '../compartido/avisos';
+import { ubicar } from '../compartido/cuentas';
 import { PROPIA, claveDe, sumarDias, type Movimiento } from '../compartido/dominio';
 import type { Almacen } from './almacen';
 
@@ -6,7 +7,8 @@ export type Resultado = 'nuevo' | 'visto' | 'repetido' | 'ignorado' | 'desconoci
 
 /** Convierte correos en movimientos. El texto del correo no se guarda. */
 export async function importar(a: Almacen, correos: Correo[], titular: string): Promise<{ id: string; resultado: Resultado }[]> {
-  const vistos = new Set(await a.correosVistos(correos.map((c) => c.id)));
+  const [yaVistos, cuentas] = await Promise.all([a.correosVistos(correos.map((c) => c.id)), a.cuentas()]);
+  const vistos = new Set(yaVistos);
   const resultados: { id: string; resultado: Resultado }[] = [];
   const leidos: { correo: string; movimiento: Movimiento }[] = [];
 
@@ -21,6 +23,7 @@ export async function importar(a: Almacen, correos: Correo[], titular: string): 
       // Un monto aproximado se deja pendiente para que la persona lo revise.
       categoria: l.propia ? PROPIA : l.aproximado ? null : adivinar(l.sentido, l.detalle),
       origen: l.origen, creado: new Date(c.recibido).toISOString(), aviso: l.aviso, doble: null,
+      terminacion: l.terminacion, ...ubicar(l, cuentas),
     } });
   }
 
@@ -32,7 +35,16 @@ export async function importar(a: Almacen, correos: Correo[], titular: string): 
     for (const { correo, movimiento: m } of leidos) {
       if (m.categoria !== PROPIA && !m.detalle.endsWith('aproximado)')) m.categoria = regla.get(`${m.sentido}:${m.clave}`) ?? m.categoria;
       const parecidos = cercanos.map((o) => ({ o, es: comparar(m, o) }));
-      if (parecidos.some((p) => p.es === 'mismo')) { resultados.push({ id: correo, resultado: 'repetido' }); continue; }
+      const mismo = parecidos.find((p) => p.es === 'mismo')?.o;
+      if (mismo) {
+        // El segundo aviso puede traer la tarjeta que al primero le faltaba.
+        if (!mismo.cuenta && (m.cuenta || (m.terminacion && !mismo.terminacion))) {
+          Object.assign(mismo, { cuenta: m.cuenta, terminacion: m.terminacion ?? mismo.terminacion });
+          if (!guardar.some((x) => x.movimiento === mismo)) await a.cambiarMovimiento(mismo);
+        }
+        resultados.push({ id: correo, resultado: 'repetido' });
+        continue;
+      }
       m.doble = parecidos.find((p) => p.es === 'quizas')?.o.id ?? null;
       cercanos.push(m);
       guardar.push({ correo, movimiento: m });

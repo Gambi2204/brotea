@@ -38,6 +38,8 @@ Un aviso pasa por dos sitios: el script de Gmail decide qué correos enviar y el
    ```
 
    - `armar` recibe el formato del aviso, el monto y el nombre. La fecha la busca sola después de la palabra "Fecha".
+   - Si el aviso trae los últimos 4 dígitos de la cuenta o tarjeta, pásalos como cuarto dato: `{ terminacion: digitos('Tarjeta') }`. Así Brotea sabe qué saldo mover.
+   - Agrega el banco a `CON_AVISOS` en `src/compartido/cuentas.ts`.
    - `montoTras(t, 'Total')` lee el monto que sigue a esa etiqueta.
    - `entre(t, 'Comercio', 'Tarjeta')` devuelve lo que hay entre las dos.
    - Para un ingreso, agrega `{ sentido: 'entra' }`. Para dinero entre cuentas de la misma persona, `{ propia: true }`.

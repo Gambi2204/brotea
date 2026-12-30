@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { CATEGORIAS, avance, dinero, leerMonto, type MetaVista, type Movimiento, type Planta as TipoPlanta, type Sentido } from '../compartido/dominio';
+import { CATEGORIAS, PROPIA, avance, dinero, leerMonto, type Cuenta, type MetaVista, type Movimiento, type Planta as TipoPlanta, type Sentido } from '../compartido/dominio';
 import { Planta } from './Planta';
 import { fechaCorta, fechaLarga } from './texto';
 
@@ -18,18 +18,18 @@ export function Dialogo({ titulo, cerrar, children }: { titulo: string; cerrar: 
   );
 }
 
-const aTexto = (centimos: number) => (centimos / 100).toFixed(2).replace(/\.00$/, '');
-const Monto = ({ valor, cambiar, etiqueta = 'Monto', foco }: { valor: string; cambiar: (v: string) => void; etiqueta?: string; foco?: boolean }) => (
-  <label className="monto">{etiqueta}<span><b>S/</b><input id="monto" inputMode="decimal" autoComplete="off" autoFocus={foco} placeholder="0.00" value={valor} onChange={(e) => cambiar(e.target.value)} /></span></label>
+export const aTexto = (centimos: number) => (centimos / 100).toFixed(2).replace(/\.00$/, '');
+export const Monto = ({ valor, cambiar, etiqueta = 'Monto', foco, id = 'monto' }: { id?: string; valor: string; cambiar: (v: string) => void; etiqueta?: string; foco?: boolean }) => (
+  <label className="monto">{etiqueta}<span><b>S/</b><input id={id} inputMode="decimal" autoComplete="off" autoFocus={foco} placeholder="0.00" value={valor} onChange={(e) => cambiar(e.target.value)} /></span></label>
 );
-const Lados = <T extends string>({ valor, cambiar, opciones, nombre }: { valor: T; cambiar: (v: T) => void; opciones: [T, string][]; nombre: string }) => (
-  <div className="lados" role="group" aria-label={nombre}>
+export const Lados = <T extends string>({ valor, cambiar, opciones, nombre }: { valor: T; cambiar: (v: T) => void; opciones: [T, string][]; nombre: string }) => (
+  <div className="lados" role="group" aria-label={nombre} style={{ gridTemplateColumns: `repeat(${opciones.length}, 1fr)` }}>
     {opciones.map(([v, t]) => <button type="button" key={v} aria-pressed={v === valor} onClick={() => cambiar(v)}>{t}</button>)}
   </div>
 );
 
 /** Evita envíos dobles y muestra el error de validación. */
-function useEnvio(enviar: () => Promise<boolean> | string) {
+export function useEnvio(enviar: () => Promise<boolean> | string) {
   const [error, setError] = useState(''), [ocupado, setOcupado] = useState(false);
   const alEnviar = async (e: FormEvent) => {
     e.preventDefault();
@@ -43,18 +43,29 @@ function useEnvio(enviar: () => Promise<boolean> | string) {
   return { alEnviar, ocupado, error: error && <p role="alert" className="error">{error}</p> };
 }
 
-export function FormMovimiento({ actual, hoy, ejecutar, cerrar, borrar }: {
-  actual?: Movimiento; hoy: string; ejecutar: Ejecutar; cerrar: () => void; borrar: (m: Movimiento) => void;
+const Eleccion = ({ id, etiqueta, valor, cambiar, cuentas }: { id: string; etiqueta: string; valor: string; cambiar: (v: string) => void; cuentas: Cuenta[] }) => (
+  <label>{etiqueta}<select id={id} value={valor} onChange={(e) => cambiar(e.target.value)}>
+    <option value="">Sin indicar</option>
+    {cuentas.map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
+  </select></label>
+);
+
+export function FormMovimiento({ actual, cuentas, hoy, ejecutar, cerrar, borrar }: {
+  actual?: Movimiento; cuentas: Cuenta[]; hoy: string; ejecutar: Ejecutar; cerrar: () => void; borrar: (m: Movimiento) => void;
 }) {
   const [sentido, setSentido] = useState<Sentido>(actual?.sentido ?? 'sale');
   const [monto, setMonto] = useState(actual ? aTexto(actual.centimos) : '');
   const [detalle, setDetalle] = useState(actual?.detalle ?? '');
   const [fecha, setFecha] = useState(actual?.fecha ?? hoy);
   const [categoria, setCategoria] = useState(actual?.categoria ?? '');
+  // Lo que se anota a mano suele ser efectivo: lo demás llega por correo.
+  const [cuenta, setCuenta] = useState(actual ? actual.cuenta ?? '' : cuentas.find((c) => c.tipo === 'efectivo')?.id ?? '');
+  const [destino, setDestino] = useState(actual?.destino ?? '');
+  const pasa = categoria === PROPIA && sentido === 'sale';
   const { alEnviar, ocupado, error } = useEnvio(() => {
     const centimos = leerMonto(monto);
     if (!centimos) return 'Escribe un monto, por ejemplo 12.50';
-    const cuerpo = { sentido, centimos, fecha, detalle, categoria: categoria || null };
+    const cuerpo = { sentido, centimos, fecha, detalle, categoria: categoria || null, cuenta: cuenta || null, destino: (pasa && destino) || null };
     return ejecutar(actual ? 'PUT' : 'POST', `/movimientos${actual ? `/${actual.id}` : ''}`, cuerpo, actual ? 'Cambios guardados' : 'Movimiento guardado').then((ok) => (ok && cerrar(), ok));
   });
   return (
@@ -70,6 +81,10 @@ export function FormMovimiento({ actual, hoy, ejecutar, cerrar, borrar }: {
           </select></label>
           <label>Fecha<input id="fecha" type="date" required max={hoy} value={fecha} onChange={(e) => setFecha(e.target.value)} /></label>
         </div>
+        {cuentas.length > 0 && <div className={pasa ? 'dos' : ''}>
+          <Eleccion id="cuenta" etiqueta={sentido === 'sale' ? '¿De qué cuenta salió?' : '¿A qué cuenta entró?'} valor={cuenta} cambiar={setCuenta} cuentas={cuentas} />
+          {pasa && <Eleccion id="destino" etiqueta="¿A cuál pasó?" valor={destino} cambiar={setDestino} cuentas={cuentas.filter((c) => c.id !== cuenta)} />}
+        </div>}
         {error}
         <footer>
           {actual && <button type="button" className="boton rojo" onClick={() => { borrar(actual); cerrar(); }}>Borrar</button>}

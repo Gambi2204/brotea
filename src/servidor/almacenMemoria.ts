@@ -1,10 +1,10 @@
-import type { Aporte, Logro, Meta, Movimiento, Sentido } from '../compartido/dominio';
+import type { Aporte, Cuenta, Logro, Meta, Movimiento, Sentido, SinCuenta } from '../compartido/dominio';
 import type { Almacen } from './almacen';
 
 export interface Datos {
-  movimientos: Movimiento[]; reglas: Record<string, string>; metas: Meta[]; aportes: Aporte[]; logros: Logro[]; vistos: string[];
+  movimientos: Movimiento[]; reglas: Record<string, string>; metas: Meta[]; aportes: Aporte[]; logros: Logro[]; vistos: string[]; cuentas: Cuenta[];
 }
-export const datosVacios = (): Datos => ({ movimientos: [], reglas: {}, metas: [], aportes: [], logros: [], vistos: [] });
+export const datosVacios = (): Datos => ({ movimientos: [], reglas: {}, metas: [], aportes: [], logros: [], vistos: [], cuentas: [] });
 
 const recientes = <T extends { fecha: string; creado: string }>(xs: T[]) =>
   [...xs].sort((a, b) => b.fecha.localeCompare(a.fecha) || b.creado.localeCompare(a.creado));
@@ -56,6 +56,29 @@ export class AlmacenMemoria implements Almacen {
   async regla(sentido: Sentido, clave: string) { return this.datos.reglas[`${sentido}:${clave}`] ?? null; }
   guardarRegla(sentido: Sentido, clave: string, categoria: string) {
     this.datos.reglas[`${sentido}:${clave}`] = categoria;
+    return this.listo(undefined);
+  }
+
+  async cuentas() { return [...this.datos.cuentas].sort((a, b) => a.creado.localeCompare(b.creado)); }
+  crearCuenta(c: Cuenta) { this.datos.cuentas.push(c); return this.listo(undefined); }
+  cambiarCuenta(c: Cuenta) { this.datos.cuentas = this.datos.cuentas.map((x) => (x.id === c.id ? c : x)); return this.listo(undefined); }
+  borrarCuenta(id: string) {
+    const antes = this.datos.cuentas.length;
+    this.datos.cuentas = this.datos.cuentas.filter((c) => c.id !== id);
+    this.datos.movimientos = this.datos.movimientos.map((m) => ({ ...m, cuenta: m.cuenta === id ? null : m.cuenta, destino: m.destino === id ? null : m.destino }));
+    return this.listo(this.datos.cuentas.length < antes);
+  }
+  async movimientosConCuenta(desde: string) { return this.datos.movimientos.filter((m) => m.fecha >= desde && (m.cuenta || m.destino)); }
+  async sinCuenta() {
+    const grupos = new Map<string, SinCuenta>();
+    for (const m of this.datos.movimientos) if (!m.cuenta && m.terminacion) {
+      const k = `${m.origen}:${m.terminacion}`, g = grupos.get(k) ?? { origen: m.origen, terminacion: m.terminacion, n: 0 };
+      g.n++; grupos.set(k, g);
+    }
+    return [...grupos.values()].sort((a, b) => b.n - a.n || a.terminacion.localeCompare(b.terminacion));
+  }
+  asignarTerminacion(cuenta: string, origen: string, terminacion: string) {
+    this.datos.movimientos = this.datos.movimientos.map((m) => (!m.cuenta && m.origen === origen && m.terminacion === terminacion ? { ...m, cuenta } : m));
     return this.listo(undefined);
   }
 
