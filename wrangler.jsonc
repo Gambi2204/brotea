@@ -9,7 +9,7 @@
     "run_worker_first": ["/api/*", "/auth/*", "/entrada/*"]
   },
   "d1_databases": [
-    // Reemplaza database_id con el que te da `npx wrangler d1 create brotea`.
-    { "binding": "BD", "database_name": "brotea", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "migraciones" }
+    // Si publicas tu propia copia, usa el database_id de tu base de datos.
+    { "binding": "BD", "database_name": "brotea", "database_id": "8b52b1f0-85e9-4e2f-a7ac-5237a3930392", "migrations_dir": "migraciones" }
   ]
 }
