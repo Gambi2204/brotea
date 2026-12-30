@@ -37,7 +37,7 @@ nav em { font-style: normal; font-size: 13px; background: var(--cantuta); color:
 
 .jardin { position: relative; background: linear-gradient(var(--cielo), var(--cielo2) 62%); overflow: hidden }
 /* Se estira a lo ancho sin recortar las cumbres; en pantallas angostas conserva su proporción. */
-.paisaje { position: absolute; top: 0; left: 50%; translate: -50%; height: calc(100% - 84px); aspect-ratio: 3; min-width: 100% }
+.paisaje { position: absolute; top: 0; left: 50%; translate: -50%; height: calc(100% - 84px); aspect-ratio: 3; min-width: calc(100% + 4px) }
 .paisaje .astro, .paisaje .anden { vector-effect: non-scaling-stroke }
 .astro { stroke: var(--astro); stroke-width: 84; stroke-linecap: round } .nevado { fill: var(--nevado) } .nieve { fill: var(--nieve) } .cerro { fill: var(--cerro) } .anden { fill: none; stroke: var(--anden); stroke-width: 7; stroke-linecap: round }
 .tierra { position: absolute; inset: auto 0 0; height: 104px; background: var(--tierra); border-top: 12px solid light-dark(#3f7d45, #2f6a4c) }
