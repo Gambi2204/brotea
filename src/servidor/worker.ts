@@ -1,0 +1,32 @@
+import { Hono } from 'hono';
+import { hoyEnLima } from '../compartido/dominio';
+import { AlmacenD1 } from './almacenD1';
+import { crearApi } from './api';
+import { borrarCuenta, formasDeIngreso, ingresoLocal, irAGoogle, salir, usuarioDe, volverDeGoogle, type Entorno } from './sesion';
+
+const app = new Hono<{ Bindings: Entorno }>();
+
+// Rechaza cualquier escritura que venga de otro sitio, sea cual sea su tipo de contenido.
+app.use(async (c, next) => {
+  const origen = c.req.header('Origin');
+  if (!['GET', 'HEAD'].includes(c.req.method) && origen !== new URL(c.req.url).origin) return c.json({ error: 'Origen no permitido' }, 403);
+  await next();
+  c.header('Cache-Control', 'no-store');
+});
+
+app.get('/auth/formas', (c) => c.json(formasDeIngreso(c)));
+app.post('/auth/local', ingresoLocal);
+app.get('/auth/google', irAGoogle);
+app.get('/auth/google/vuelta', volverDeGoogle);
+app.post('/auth/salir', salir);
+app.delete('/auth/cuenta', borrarCuenta);
+
+app.route('/api', crearApi({
+  hoy: hoyEnLima,
+  persona: async (c) => {
+    const u = await usuarioDe(c);
+    return u && { nombre: u.nombre, almacen: new AlmacenD1(c.env.BD, u.id) };
+  },
+}));
+
+export default app;

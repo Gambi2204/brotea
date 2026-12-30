@@ -1,0 +1,35 @@
+{
+  "name": "brote",
+  "version": "0.1.0",
+  "description": "Finanzas personales en soles: clasifica con un toque y mira crecer tus metas.",
+  "scripts": {
+    "dev": "npm run build && wrangler d1 migrations apply brote --local && wrangler dev",
+    "pantallas": "vite --mode demo",
+    "build": "tsc && vite build",
+    "demo": "vite build --mode demo",
+    "test": "vitest run",
+    "desplegar": "npm run build && wrangler d1 migrations apply brote --remote && wrangler deploy"
+  },
+  "dependencies": {
+    "@fontsource-variable/figtree": "^6.0.1",
+    "@fontsource-variable/gabarito": "^6.0.1",
+    "hono": "^5.0.7",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261227.1",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vite-plugin-singlefile": "^2.3.4",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.177.0"
+  },
+  "private": true,
+  "type": "module"
+}

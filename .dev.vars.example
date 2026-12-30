@@ -1,0 +1,4 @@
+# Copia este archivo como .dev.vars. Nunca lo subas al repositorio.
+INGRESO_LOCAL=1
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=

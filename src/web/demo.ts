@@ -1,0 +1,79 @@
+import {
+  claveDe, hoyEnLima, moverMes, sumarDias, type Aporte, type Logro, type Meta, type Movimiento, type Planta, type Sentido,
+} from '../compartido/dominio';
+import { crearApi } from '../servidor/api';
+import { AlmacenMemoria, datosVacios, type Datos } from '../servidor/almacenMemoria';
+import type { Pedir } from './cliente';
+
+const LLAVE = 'brote-demo-1';
+
+function ejemplo(hoy: string): Datos {
+  const d = datosVacios();
+  let n = 0;
+  const id = () => `ej-${++n}`;
+  const mov = (fecha: string, sentido: Sentido, soles: number, detalle: string, categoria: string | null, origen: string) => {
+    if (fecha <= hoy) d.movimientos.push({
+      id: id(), sentido, centimos: Math.round(soles * 100), fecha, detalle, clave: claveDe(detalle), categoria, origen, creado: `${fecha}T12:00:00Z`,
+    } satisfies Movimiento);
+  };
+  const mes = hoy.slice(0, 7);
+  for (let i = 5; i >= 0; i--) {
+    const m = moverMes(mes, -i);
+    mov(`${m}-01`, 'entra', 2400, 'Sueldo', 'sueldo', 'BCP');
+    mov(`${m}-01`, 'sale', 650, 'Alquiler', 'casa', 'BCP');
+    mov(`${m}-03`, 'sale', 89.9 + i, 'Luz del Sur', 'servicios', 'BCP');
+    mov(`${m}-04`, 'sale', 44.9, 'Spotify', 'suscripciones', 'Interbank');
+    mov(`${m}-06`, 'sale', 128.4 - i * 3, 'Plaza Vea', 'comida', 'BBVA');
+    mov(`${m}-09`, 'sale', 60, 'Mamá', 'familia', 'Yape');
+    mov(`${m}-12`, 'entra', 350 + i * 20, 'Página web', 'proyectos', 'Yape');
+    mov(`${m}-15`, 'sale', 74.5, 'Cine y canchita', 'salidas', 'Interbank');
+    mov(`${m}-19`, 'sale', 96.2 + i * 4, 'Plaza Vea', 'comida', 'BBVA');
+  }
+  mov(hoy, 'sale', 8.5, 'Tambo 1045', null, 'Yape');
+  mov(sumarDias(hoy, -1), 'sale', 14.9, 'Uber', null, 'Interbank');
+  mov(sumarDias(hoy, -2), 'sale', 12, 'Tambo 233', null, 'Yape');
+  mov(sumarDias(hoy, -2), 'sale', 300, 'A mi cuenta de ahorros', null, 'BCP');
+  mov(sumarDias(hoy, -3), 'entra', 45, 'Jorge P.', null, 'Yape');
+
+  const meta = (nombre: string, objetivo: number, planta: Planta, limite: string | null, aportes: [number, number][]) => {
+    const m: Meta = { id: id(), nombre, objetivo: objetivo * 100, planta, limite, creado: `${sumarDias(hoy, -270)}T12:00:${10 + d.metas.length}Z` };
+    d.metas.push(m);
+    for (const [dias, soles] of aportes) {
+      const fecha = sumarDias(hoy, -dias);
+      d.aportes.push({ id: id(), metaId: m.id, centimos: soles * 100, fecha, creado: `${fecha}T12:00:00Z` } satisfies Aporte);
+    }
+  };
+  meta('Cena con mamá', 180, 'flor', sumarDias(hoy, 25), [[24, 60], [10, 80]]);
+  meta('Teléfono', 1800, 'cactus', sumarDias(hoy, 150), [[95, 300], [62, 300], [31, 250], [5, 200]]);
+  meta('Carro', 28000, 'arbol', null, [[260, 5900], [80, 500], [50, 500], [20, 500]]);
+  meta('Inicial del depa', 60000, 'arbusto', null, [[260, 3000], [40, 300], [12, 300]]);
+
+  const logro = (clave: string, texto: string, xp: number, dias: number) => d.logros.push({ clave, texto, xp, fecha: sumarDias(hoy, -dias) } satisfies Logro);
+  logro('primero', 'Primer movimiento con categoría', 20, 180);
+  logro('primera-meta', 'Primera meta sembrada', 20, 180);
+  logro('veinticinco', '25 movimientos con categoría', 40, 90);
+  const [cena, tel, carro] = d.metas as [Meta, Meta, Meta];
+  logro(`meta:${tel.id}:0.1`, '«Teléfono» ya brotó', 20, 95);
+  logro(`meta:${tel.id}:0.25`, '«Teléfono» llegó a la cuarta parte', 30, 62);
+  logro(`meta:${carro.id}:0.1`, '«Carro» ya brotó', 20, 260);
+  logro(`meta:${carro.id}:0.25`, '«Carro» llegó a la cuarta parte', 30, 20);
+  logro(`meta:${cena.id}:0.1`, '«Cena con mamá» ya brotó', 20, 24);
+  logro(`meta:${cena.id}:0.25`, '«Cena con mamá» llegó a la cuarta parte', 30, 24);
+  logro(`meta:${cena.id}:0.5`, '«Cena con mamá» llegó a la mitad', 50, 10);
+  logro(`meta:${cena.id}:0.75`, '«Cena con mamá» pasó las tres cuartas partes', 60, 10);
+  logro(`meta:${tel.id}:0.5`, '«Teléfono» llegó a la mitad', 50, 5);
+  return d;
+}
+
+const guardar = (d: Datos) => { try { localStorage.setItem(LLAVE, JSON.stringify(d)); } catch { /* sin almacenamiento: dura lo que dure la página */ } };
+const guardado = (): Datos | null => { try { return JSON.parse(localStorage.getItem(LLAVE) ?? 'null'); } catch { return null; } };
+
+/** La misma API del servidor, corriendo en el navegador. Nada sale del dispositivo. */
+export function crearDemo(): { pedir: Pedir; reiniciar: () => void } {
+  const almacen = new AlmacenMemoria(guardado() ?? ejemplo(hoyEnLima()), guardar);
+  const api = crearApi({ hoy: hoyEnLima, persona: async () => ({ nombre: 'Visitante', almacen }) });
+  return {
+    pedir: async (ruta, opciones) => api.request(ruta, opciones),
+    reiniciar: () => { almacen.datos = ejemplo(hoyEnLima()); guardar(almacen.datos); },
+  };
+}

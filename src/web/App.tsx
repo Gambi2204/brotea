@@ -1,0 +1,213 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { CATEGORIAS, dinero, moverMes, type Estado, type Logro, type Movimiento, type Sentido } from '../compartido/dominio';
+import { ErrorPedido, enviar, type Pedir } from './cliente';
+import { DetalleMeta, Dialogo, FormMeta, FormMovimiento, type Ejecutar } from './Dialogos';
+import { Jardin } from './Jardin';
+import { fechaCorta, nombreMes } from './texto';
+
+type Vista = 'inicio' | 'clasificar' | 'movimientos';
+type Ventana = { tipo: 'movimiento'; id?: string } | { tipo: 'meta'; id: string } | { tipo: 'editar-meta'; id?: string } | { tipo: 'progreso' } | null;
+interface Aviso { texto: string; deshacer?: () => void; fiesta?: boolean }
+
+const VISTAS: [Vista, string, string][] = [
+  ['inicio', 'Jardín', 'M12 21V11M12 14C12 8 8 6 3 6.500C3 12 7 14.500 12 14ZM12 11C12 5.500 16 3.500 21 4C21 9.500 17 12 12 11Z'],
+  ['clasificar', 'Clasificar', 'M4 13V6.500A1.500 1.500 0 0 1 5.500 5H18.500A1.500 1.500 0 0 1 20 6.500V17.500A1.500 1.500 0 0 1 18.500 19H5.500A1.500 1.500 0 0 1 4 17.500V13H8.500L10 15.500H14L15.500 13H20'],
+  ['movimientos', 'Movimientos', 'M7 4V20M7 20L3.500 16.500M7 20L10.500 16.500M17 20V4M17 4L13.500 7.500M17 4L20.500 7.500'],
+];
+const vistaActual = (): Vista => VISTAS.find(([v]) => v === location.hash.slice(1))?.[0] ?? 'inicio';
+const nombreCategoria = (s: Sentido, c: string | null) => (c ? CATEGORIAS[s][c] ?? c : 'Por clasificar');
+const tituloDe = (m: Movimiento) => m.detalle || (m.sentido === 'sale' ? 'Gasto sin detalle' : 'Ingreso sin detalle');
+
+function Fila({ m, hoy, abrir }: { m: Movimiento; hoy: string; abrir: () => void }) {
+  return (
+    <li><button className="mov" onClick={abrir}>
+      <span><b>{tituloDe(m)}</b><small className={m.categoria ? '' : 'falta'}>{nombreCategoria(m.sentido, m.categoria)}</small></span>
+      <span><b className={m.sentido === 'entra' ? 'mas-plata' : ''}>{m.sentido === 'entra' ? '+' : '-'}{dinero(m.centimos)}</b><small>{fechaCorta(m.fecha, hoy)}</small></span>
+    </button></li>
+  );
+}
+
+function Clasificar({ e, ejecutar, abrir }: { e: Estado; ejecutar: (m: Movimiento, categoria: string, recordar: boolean) => Promise<unknown>; abrir: (id: string) => void }) {
+  const [elegido, setElegido] = useState<string | null>(null);
+  const [recordar, setRecordar] = useState(true), [ocupado, setOcupado] = useState(false);
+  const m = e.pendientes.find((p) => p.id === elegido) ?? e.pendientes[0];
+  if (!m) return <div className="vacio"><h1>Todo clasificado</h1><p>Cuando anotes algo sin categoría, aparecerá aquí para que lo decidas con un toque.</p></div>;
+  const iguales = m.clave ? e.pendientes.filter((p) => p.id !== m.id && p.clave === m.clave && p.sentido === m.sentido).length : 0;
+  const elegir = async (c: string) => {
+    if (ocupado) return;
+    setOcupado(true);
+    await ejecutar(m, c, recordar && Boolean(m.clave));
+    setElegido(null); setRecordar(true); setOcupado(false);
+  };
+  return (
+    <div className="clasificar">
+      <section className="tarjeta" aria-live="polite">
+        <h1>{m.sentido === 'sale' ? '¿En qué se fue?' : '¿De dónde vino?'}</h1>
+        <p className="grande">{dinero(m.centimos)}</p>
+        <p><b>{tituloDe(m)}</b><br />{fechaCorta(m.fecha, e.hoy)}{m.origen !== 'manual' && `, por ${m.origen}`}</p>
+        <div className="opciones">{Object.entries(CATEGORIAS[m.sentido]).map(([k, v]) => <button key={k} disabled={ocupado} onClick={() => elegir(k)}>{v}</button>)}</div>
+        {m.clave && <label className="casilla"><input id="recordar" type="checkbox" checked={recordar} onChange={(x) => setRecordar(x.target.checked)} />
+          <span>Recordar para la próxima{iguales > 0 && `, y aplicar a ${iguales === 1 ? 'otro igual' : `otros ${iguales} iguales`}`}</span></label>}
+        <button className="enlace" onClick={() => abrir(m.id)}>Editar este movimiento</button>
+      </section>
+      {e.pendientes.length > 1 && <section><h2>Quedan {e.pendientes.length - 1} más</h2>
+        <ul className="lista">{e.pendientes.filter((p) => p.id !== m.id).map((p) => <Fila key={p.id} m={p} hoy={e.hoy} abrir={() => { setElegido(p.id); scrollTo({ top: 0 }); }} />)}</ul>
+      </section>}
+    </div>
+  );
+}
+
+const Meses = ({ e, cambiar }: { e: Estado; cambiar: (m: string) => void }) => (
+  <div className="meses">
+    <button className="icono" aria-label="Mes anterior" onClick={() => cambiar(moverMes(e.mes, -1))}><svg viewBox="0 0 24 24"><path d="M15 5L8 12L15 19" /></svg></button>
+    <h1>{nombreMes(e.mes)}</h1>
+    <button className="icono" aria-label="Mes siguiente" disabled={e.mes >= e.hoy.slice(0, 7)} onClick={() => cambiar(moverMes(e.mes, 1))}><svg viewBox="0 0 24 24"><path d="M9 5L16 12L9 19" /></svg></button>
+  </div>
+);
+
+function Resumen({ e }: { e: Estado }) {
+  const { entra, sale, separado, porCategoria } = e.resumen;
+  const libre = entra - sale - separado, mayor = porCategoria[0]?.centimos ?? 1;
+  return (
+    <>
+      <dl className="cifras">
+        <div className="principal"><dt>{libre < 0 ? 'Te pasaste por' : 'Te queda libre'}</dt><dd>{dinero(Math.abs(libre))}</dd></div>
+        <div><dt>Entró</dt><dd>{dinero(entra)}</dd></div>
+        <div><dt>Salió</dt><dd>{dinero(sale)}</dd></div>
+        <div><dt>{separado < 0 ? 'Retirado de metas' : 'Para tus metas'}</dt><dd>{dinero(Math.abs(separado))}</dd></div>
+      </dl>
+      <section className="categorias"><h2>En qué se fue</h2>
+        {porCategoria.length === 0 ? <p>No hay gastos en este mes.</p> : <ul>{porCategoria.map((c) => (
+          <li key={c.categoria}><span>{c.categoria === 'pendiente' ? 'Por clasificar' : nombreCategoria('sale', c.categoria)}</span><b>{dinero(c.centimos)}</b>
+            <i className={c.categoria === 'pendiente' ? 'falta' : ''} style={{ width: `${(c.centimos / mayor) * 100}%` }} /></li>
+        ))}</ul>}
+      </section>
+    </>
+  );
+}
+
+export function App({ pedir, reiniciar, salir }: { pedir: Pedir; reiniciar?: () => void; salir?: () => void }) {
+  const [e, setE] = useState<Estado | null>(null);
+  const [mes, setMes] = useState<string>();
+  const [fallo, setFallo] = useState('');
+  const [vista, setVista] = useState(vistaActual);
+  const [ventana, setVentana] = useState<Ventana>(null);
+  const [aviso, setAviso] = useState<Aviso | null>(null);
+  const turno = useRef(0);
+
+  const cargar = useCallback(async () => {
+    const mio = ++turno.current;
+    try {
+      const nuevo = await enviar<Estado>(pedir, 'GET', `/estado${mes ? `?mes=${mes}` : ''}`);
+      if (mio === turno.current) { setE(nuevo); setFallo(''); }
+    } catch (x) {
+      if (mio !== turno.current) return;
+      if (x instanceof ErrorPedido && x.estado === 401) salir?.();
+      else setFallo((x as Error).message);
+    }
+  }, [pedir, mes]);
+  useEffect(() => { void cargar(); }, [cargar]);
+  useEffect(() => {
+    const f = () => { setVista(vistaActual()); scrollTo({ top: 0 }); };
+    addEventListener('hashchange', f);
+    return () => removeEventListener('hashchange', f);
+  }, []);
+  useEffect(() => {
+    if (!aviso) return;
+    const t = setTimeout(() => setAviso(null), aviso.deshacer || aviso.fiesta ? 7000 : 3500);
+    return () => clearTimeout(t);
+  }, [aviso]);
+
+  const mandar = async (metodo: string, ruta: string, cuerpo: unknown, alTerminar: (r: { logros?: Logro[]; otros?: number }) => Aviso): Promise<boolean> => {
+    try {
+      const r = await enviar<{ logros?: Logro[]; otros?: number }>(pedir, metodo, ruta, cuerpo);
+      const base = alTerminar(r), ultimo = r.logros?.at(-1);
+      setAviso(ultimo ? { ...base, texto: `${ultimo.texto}. +${r.logros!.reduce((s, l) => s + l.xp, 0)} de experiencia`, fiesta: true } : base);
+      await cargar();
+      return true;
+    } catch (x) {
+      if (x instanceof ErrorPedido && x.estado === 401) salir?.();
+      setAviso({ texto: (x as Error).message });
+      return false;
+    }
+  };
+  const ejecutar: Ejecutar = (metodo, ruta, cuerpo, texto = 'Listo') => mandar(metodo, ruta, cuerpo, () => ({ texto }));
+  const borrarMovimiento = (m: Movimiento) => mandar('DELETE', `/movimientos/${m.id}`, undefined, () => ({
+    texto: 'Movimiento borrado',
+    deshacer: () => ejecutar('POST', '/movimientos', { sentido: m.sentido, centimos: m.centimos, fecha: m.fecha, detalle: m.detalle, categoria: m.categoria }, 'Movimiento recuperado'),
+  }));
+  const clasificar = (m: Movimiento, categoria: string, recordar: boolean) => mandar('POST', `/movimientos/${m.id}/clasificar`, { categoria, recordar },
+    (r) => ({ texto: `${nombreCategoria(m.sentido, categoria)}${r.otros ? `, y ${r.otros} más` : ''}` }));
+
+  if (!e) return <div className="vacio">{fallo ? <><h1>No se pudo cargar</h1><p>{fallo}</p><button className="boton" onClick={cargar}>Reintentar</button></> : <p>Cargando…</p>}</div>;
+
+  const cerrar = () => setVentana(null);
+  const id = ventana && 'id' in ventana ? ventana.id : undefined;
+  const meta = e.metas.find((m) => m.id === id);
+  const movimiento = [...e.movimientos, ...e.pendientes].find((m) => m.id === id);
+  const n = e.nivel, faltan = e.pendientes.length;
+
+  return (
+    <>
+      <header className="cabecera"><div className="ancho">
+        <a href="#inicio" className="marca">Brote</a>
+        <nav aria-label="Secciones">{VISTAS.map(([v, texto, d]) => (
+          <a key={v} href={`#${v}`} aria-current={v === vista ? 'page' : undefined}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={d} /></svg>{texto}{v === 'clasificar' && faltan > 0 && <em>{faltan}</em>}</a>
+        ))}</nav>
+        <button className="nivel" onClick={() => setVentana({ tipo: 'progreso' })}>Nivel {n.nivel}<span className="barra"><i style={{ width: `${((n.xp - n.desde) / (n.hasta - n.desde)) * 100}%` }} /></span></button>
+        <button className="nuevo" onClick={() => setVentana({ tipo: 'movimiento' })}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5V19M5 12H19" /></svg>Anotar</button>
+      </div></header>
+
+      <main>
+        {fallo && <p role="alert" className="ancho error">{fallo} <button className="enlace" onClick={cargar}>Reintentar</button></p>}
+        {vista === 'inicio' && <>
+          <Jardin metas={e.metas} abrir={(x) => setVentana({ tipo: 'meta', id: x })} sembrar={() => setVentana({ tipo: 'editar-meta' })} />
+          <div className="ancho tablero">
+            <div className="mitad"><Meses e={e} cambiar={setMes} /><Resumen e={e} /></div>
+            <div className="mitad">
+              {faltan > 0 && <a className="llamado" href="#clasificar"><span><b>{faltan === 1 ? '1 movimiento' : `${faltan} movimientos`} por clasificar</b>Un toque y listo</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5L16 12L9 19" /></svg></a>}
+              <h2>Últimos movimientos</h2>
+              {e.movimientos.length === 0 ? <p>Todavía no hay movimientos en este mes.</p> : <ul className="lista">{e.movimientos.slice(0, 7).map((m) => <Fila key={m.id} m={m} hoy={e.hoy} abrir={() => setVentana({ tipo: 'movimiento', id: m.id })} />)}</ul>}
+              {e.movimientos.length > 7 && <a className="enlace" href="#movimientos">Ver los {e.movimientos.length} del mes</a>}
+            </div>
+          </div>
+        </>}
+        {vista === 'clasificar' && <div className="ancho angosto"><Clasificar e={e} ejecutar={clasificar} abrir={(x) => setVentana({ tipo: 'movimiento', id: x })} /></div>}
+        {vista === 'movimientos' && <div className="ancho angosto"><Meses e={e} cambiar={setMes} />
+          {e.movimientos.length === 0 ? <p>No hay movimientos en este mes.</p> : <ul className="lista">{e.movimientos.map((m) => <Fila key={m.id} m={m} hoy={e.hoy} abrir={() => setVentana({ tipo: 'movimiento', id: m.id })} />)}</ul>}
+        </div>}
+        <p className="ancho pie">{reiniciar
+          ? <>Datos de ejemplo, guardados solo en este navegador. <button className="enlace" onClick={() => { reiniciar(); setMes(undefined); void cargar(); setAviso({ texto: 'Datos de ejemplo restaurados' }); }}>Empezar de nuevo</button></>
+          : <>Hola, {e.usuario.nombre}.</>}</p>
+      </main>
+
+      {ventana?.tipo === 'movimiento' && (!id || movimiento) && <FormMovimiento actual={movimiento} hoy={e.hoy} ejecutar={ejecutar} cerrar={cerrar} borrar={borrarMovimiento} />}
+      {ventana?.tipo === 'meta' && meta && <DetalleMeta meta={meta} hoy={e.hoy} ejecutar={ejecutar} cerrar={cerrar} editar={() => setVentana({ tipo: 'editar-meta', id: meta.id })} />}
+      {ventana?.tipo === 'editar-meta' && <FormMeta key={id ?? 'nueva'} actual={meta} ejecutar={ejecutar} cerrar={cerrar} />}
+      {ventana?.tipo === 'progreso' && <Dialogo titulo={`Nivel ${n.nivel}`} cerrar={cerrar}>
+        <div className="barra"><i style={{ width: `${((n.xp - n.desde) / (n.hasta - n.desde)) * 100}%` }} /></div>
+        <p>Te faltan {n.hasta - n.xp} de experiencia para el nivel {n.nivel + 1}. Lo que ganas no se pierde, aunque retires dinero de una meta.</p>
+        <ul className="historial">{e.logros.map((l) => <li key={l.clave}><span>{l.texto}</span><b>+{l.xp}</b></li>)}</ul>
+        {!reiniciar && <Cuenta salir={salir} />}
+        {reiniciar && salir && <footer><button className="boton claro" onClick={salir}>Salir de la demostración</button></footer>}
+      </Dialogo>}
+      <div className="aviso" role="status">{aviso && <p className={aviso.fiesta ? 'fiesta' : ''}>{aviso.texto}{aviso.deshacer && <button onClick={() => { aviso.deshacer!(); }}>Deshacer</button>}</p>}</div>
+    </>
+  );
+}
+
+function Cuenta({ salir }: { salir?: () => void }) {
+  const [seguro, setSeguro] = useState(false), [error, setError] = useState('');
+  const hacer = async (metodo: string, ruta: string) => {
+    const r = await fetch(ruta, { method: metodo }).catch(() => null);
+    if (r?.ok) salir?.(); else setError('No se pudo. Inténtalo de nuevo.');
+  };
+  return (
+    <>
+      {error && <p role="alert" className="error">{error}</p>}
+      <footer>{seguro
+        ? <><span>Se borrará todo y no se puede recuperar.</span><button className="boton claro" onClick={() => setSeguro(false)}>No</button><button className="boton rojo" onClick={() => hacer('DELETE', '/auth/cuenta')}>Borrar todo</button></>
+        : <><button className="boton rojo" onClick={() => setSeguro(true)}>Borrar mi cuenta</button><button className="boton claro" onClick={() => hacer('POST', '/auth/salir')}>Salir</button></>}</footer>
+    </>
+  );
+}
