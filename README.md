@@ -1,32 +1,52 @@
 # Brotea
 
-Finanzas personales en soles. Tus gastos llegan desde los avisos del banco, los clasificas con un toque y cada meta de ahorro es una planta que crece con lo que separas.
+Finanzas personales en soles. Tus gastos llegan desde los avisos del banco, los clasificas con un toque y sabes cuánto puedes gastar por día. Cada meta de ahorro es una planta que crece con lo que separas.
 
 **[Pruébala en brotea.gambi2204.workers.dev](https://brotea.gambi2204.workers.dev)**: elige "Probar con datos de ejemplo". No pide registro y nada sale de tu navegador.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="capturas/jardin-noche.png">
-  <img src="capturas/jardin.png" alt="Jardín de Brotea: cuatro metas de ahorro dibujadas como plantas frente a unos nevados, con el resumen del mes debajo">
+  <img src="capturas/jardin.png" alt="Jardín de Brotea: cuatro metas de ahorro dibujadas como plantas frente a unos nevados, con el resumen del mes y las cuentas debajo">
 </picture>
 
-> Versión inicial. Por ahora, para crear una cuenta hace falta una invitación. Los datos de ejemplo están abiertos a todos.
+> Por ahora, para crear una cuenta hace falta una invitación. Los datos de ejemplo están abiertos a todos.
 
 ## Qué hace
 
-- **Por clasificar:** anota solo el monto y decide la categoría después. Recuerda cada comercio para la próxima vez.
-- **Desde el correo:** lee los avisos de Yape, BCP y BBVA y anota los movimientos por ti.
-- **Mis cuentas:** agrega tus bancos, billeteras, efectivo y tarjetas de crédito con su saldo de hoy. Cada movimiento lo actualiza, y ves cuánto tienes y cuánto debes.
-- **Pagos:** agrega lo que pagas cada mes y cuándo cobras. Brotea descuenta lo que falta y te dice cuánto puedes gastar por día. Reconoce los pagos cuando llegan y sugiere los que se repiten.
-- **Metas:** cada una crece según lo ahorrado y calcula cuándo llegas a tu ritmo.
-- **Sin internet:** se instala desde el navegador, abre con tus últimos datos y guarda lo que anotes hasta que vuelva la conexión.
-- **Niveles:** la experiencia ganada no se pierde, aunque retires dinero de una meta.
-- **Entre mis cuentas:** pasar dinero de un banco a otro no cuenta como gasto ni ingreso.
+### Anota por ti
+
+- **Avisos del banco:** lee los correos de Yape, BCP y BBVA y, en Android, también sus notificaciones.
+- **Clasificar con un toque:** recuerda cada comercio para la próxima vez.
+- **Sin repetidos:** si el banco avisa dos veces del mismo pago, queda uno. Si hay duda, te pregunta.
 
 <p>
   <img src="capturas/gasto.png" width="32%" alt="Un gasto por clasificar, en rojo, con las categorías para elegir">
   <img src="capturas/ingreso.png" width="32%" alt="Un ingreso por clasificar, en verde">
   <img src="capturas/repetido.png" width="32%" alt="Brotea pregunta si dos movimientos del mismo monto son el mismo pago">
 </p>
+
+### Te dice cuánto puedes gastar
+
+- **Por día:** suma lo que tienes, descuenta los pagos que faltan y lo reparte hasta que te paguen.
+- **Pagos fijos:** alquiler, servicios, suscripciones y tarjeta de crédito. Los reconoce cuando llegan y sugiere los que se repiten cada mes.
+- **Cuentas:** bancos, billeteras, efectivo y tarjetas con su saldo. Pasar dinero entre ellas no cuenta como gasto ni ingreso.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="capturas/pagos-noche.png">
+  <img src="capturas/pagos.png" alt="Apartado Pagos: cuánto se puede gastar por día, el cálculo y la lista de pagos fijos pendientes y pagados">
+</picture>
+
+### Hace crecer tus metas
+
+- **Plantas:** cada una crece según lo ahorrado y calcula cuándo llegas a tu ritmo.
+- **Niveles:** la experiencia ganada no se pierde, aunque retires dinero de una meta.
+
+## Instalarla en el celular
+
+Ábrela en Chrome y elige "Instalar app" en el menú. En iPhone, desde Safari, usa Compartir y "Agregar a inicio".
+
+- Abre sin internet con tus últimos datos. Lo que anotes se sincroniza al volver la conexión, con Brotea abierta.
+- En Android, mantén presionado el ícono para ir directo a "Anotar gasto".
 
 ## Probarlo en tu computadora
 
@@ -78,9 +98,9 @@ TypeScript, React y Vite en las pantallas; Hono sobre Cloudflare Workers en el s
 
 | Carpeta | Contenido |
 |:--|:--|
-| `src/compartido` | Reglas de dinero, fechas, metas y niveles |
+| `src/compartido` | Reglas de dinero, fechas, cuentas, pagos y metas, y lectura de avisos |
 | `src/servidor` | API, ingreso y acceso a la base |
-| `src/web` | Pantallas |
+| `src/web` | Pantallas y funcionamiento sin internet |
 | `correo` | Script de Gmail |
 | `migraciones` | Esquema de la base de datos |
 | `pruebas` | Pruebas; la API corre contra D1 y contra la memoria |
