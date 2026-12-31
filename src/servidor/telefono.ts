@@ -34,13 +34,11 @@ export async function desconectarTelefono(c: C) {
 
 /** Texto plano: la app en la primera línea; debajo, el título y el contenido. */
 export async function recibirNotificacion(c: C) {
-  c.header('Cache-Control', 'no-store');
   const clave = /^(?:Bearer )?([\w-]{43})$/.exec((c.req.header('Authorization') ?? '').trim())?.[1];
   const x = clave && await c.env.BD.prepare(`SELECT t.usuario_id AS id, COALESCE(c.titular, u.nombre) AS titular FROM telefono t
     JOIN usuario u ON u.id = t.usuario_id LEFT JOIN conexion c ON c.usuario_id = t.usuario_id WHERE t.huella = ?`)
     .bind(await sha256(clave)).first<{ id: string; titular: string }>();
   if (!x) return c.json({ error: 'La clave no es válida' }, 401);
-  if (Number(c.req.header('Content-Length') ?? 0) > 20_000) return c.json({ error: 'Demasiado grande' }, 413);
   const [app = '', ...resto] = (await c.req.text()).slice(0, 4000).trim().split(/\r?\n/);
   const almacen = new AlmacenD1(c.env.BD, x.id), ahora = Date.now(), cuerpo = resto.join(' ');
 

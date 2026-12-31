@@ -40,12 +40,10 @@ const esquema = z.object({ avisos: z.array(z.object({
 })).max(20) });
 
 export async function recibirAvisos(c: C) {
-  c.header('Cache-Control', 'no-store');
   const clave = /^Bearer ([\w-]{43})$/.exec(c.req.header('Authorization') ?? '')?.[1];
   const x = clave && await c.env.BD.prepare('UPDATE conexion SET ultimo = ? WHERE huella = ? RETURNING usuario_id, titular')
     .bind(new Date().toISOString(), await sha256(clave)).first<{ usuario_id: string; titular: string }>();
   if (!x) return c.json({ error: 'La clave no es válida' }, 401);
-  if (Number(c.req.header('Content-Length') ?? 0) > 500_000) return c.json({ error: 'Demasiado grande' }, 413);
   const d = esquema.safeParse(await c.req.json().catch(() => null));
   if (!d.success) return c.json({ error: 'Revisa los datos' }, 400);
   return c.json({ resultados: await importar(new AlmacenD1(c.env.BD, x.usuario_id), d.data.avisos, x.titular) });
