@@ -16,7 +16,7 @@ function conectar() {
   desconectar();
   PropertiesService.getScriptProperties().setProperty('DESDE', String(Date.now() - DIAS_ATRAS * 86400000));
   revisar();
-  ScriptApp.newTrigger('revisar').timeBased().everyMinutes(10).create();
+  ScriptApp.newTrigger('revisar').timeBased().everyMinutes(5).create();
 }
 
 function desconectar() {

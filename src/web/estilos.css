@@ -76,6 +76,7 @@ nav em { font-style: normal; font-size: 13px; background: var(--cantuta); color:
 .tarjeta { margin-bottom: 32px } .grande { font-size: 52px; font-weight: 700; margin: 10px 0 6px }
 .opciones { display: flex; flex-wrap: wrap; gap: 8px; margin: 20px 0 12px } .opciones button { background: var(--campo); border-radius: 12px; min-height: 48px; padding: 8px 17px; font-weight: 600 } .opciones button:hover:enabled { background: var(--verde); color: var(--sobre-verde) }
 .casilla { display: flex; gap: 10px; align-items: center; min-height: 44px } .casilla input { width: 22px; height: 22px; accent-color: var(--verde); flex: none }
+.vias { margin-bottom: 16px }
 .vacio { max-width: 480px; margin: 72px auto; padding: 0 20px; text-align: center } .vacio p { margin-top: 10px }
 
 dialog { border: 0; padding: 0; background: var(--alto); color: var(--tinta); border-radius: 22px; width: min(500px, calc(100vw - 24px)); max-height: calc(100dvh - 32px) } dialog::backdrop { background: #0c1a1499 }

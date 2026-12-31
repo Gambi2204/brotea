@@ -1,4 +1,4 @@
-import { adivinar, comparar, leerAviso, type Correo } from '../compartido/avisos';
+import { adivinar, comparar, leerAviso, type Correo, type Lectura } from '../compartido/avisos';
 import { ubicar } from '../compartido/cuentas';
 import { PROPIA, claveDe, sumarDias, type Movimiento } from '../compartido/dominio';
 import type { Almacen } from './almacen';
@@ -6,7 +6,7 @@ import type { Almacen } from './almacen';
 export type Resultado = 'nuevo' | 'visto' | 'repetido' | 'ignorado' | 'desconocido';
 
 /** Convierte correos en movimientos. El texto del correo no se guarda. */
-export async function importar(a: Almacen, correos: Correo[], titular: string): Promise<{ id: string; resultado: Resultado }[]> {
+export async function importar(a: Almacen, correos: Correo[], titular: string, leer: (c: Correo, titular: string) => Lectura = leerAviso): Promise<{ id: string; resultado: Resultado }[]> {
   const [yaVistos, cuentas] = await Promise.all([a.correosVistos(correos.map((c) => c.id)), a.cuentas()]);
   const vistos = new Set(yaVistos);
   const resultados: { id: string; resultado: Resultado }[] = [];
@@ -15,7 +15,7 @@ export async function importar(a: Almacen, correos: Correo[], titular: string): 
   for (const c of [...correos].sort((x, y) => x.recibido - y.recibido)) {
     if (vistos.has(c.id)) { resultados.push({ id: c.id, resultado: 'visto' }); continue; }
     vistos.add(c.id);
-    const l = leerAviso(c, titular);
+    const l = leer(c, titular);
     if (typeof l === 'string') { resultados.push({ id: c.id, resultado: l }); continue; }
     leidos.push({ correo: c.id, movimiento: {
       id: crypto.randomUUID(), sentido: l.sentido, centimos: l.centimos, fecha: l.fecha,
@@ -37,9 +37,13 @@ export async function importar(a: Almacen, correos: Correo[], titular: string): 
       const parecidos = cercanos.map((o) => ({ o, es: comparar(m, o) }));
       const mismo = parecidos.find((p) => p.es === 'mismo')?.o;
       if (mismo) {
-        // El segundo aviso puede traer la tarjeta que al primero le faltaba.
-        if (!mismo.cuenta && (m.cuenta || (m.terminacion && !mismo.terminacion))) {
-          Object.assign(mismo, { cuenta: m.cuenta, terminacion: m.terminacion ?? mismo.terminacion });
+        // El segundo aviso puede traer la tarjeta, el nombre o el destino que al primero le faltaban.
+        const falta = (!mismo.cuenta && (m.cuenta || (m.terminacion && !mismo.terminacion))) || (!mismo.detalle && m.detalle) || (!mismo.destino && m.destino);
+        if (falta) {
+          Object.assign(mismo, {
+            cuenta: mismo.cuenta ?? m.cuenta, terminacion: mismo.terminacion ?? m.terminacion, destino: mismo.destino ?? m.destino,
+            ...(mismo.detalle ? {} : { detalle: m.detalle, clave: m.clave, categoria: mismo.categoria ?? m.categoria }),
+          });
           if (!guardar.some((x) => x.movimiento === mismo)) await a.cambiarMovimiento(mismo);
         }
         resultados.push({ id: correo, resultado: 'repetido' });

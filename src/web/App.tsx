@@ -53,7 +53,7 @@ function Clasificar({ e, ejecutar, abrir, resolver, traer }: { resolver: (d: Dud
   const m = e.pendientes.find((p) => p.id === elegido) ?? e.pendientes[0];
   const dudoso = e.dudosos[0];
   if (dudoso) return <Repetido key={dudoso.nuevo.id} d={dudoso} hoy={e.hoy} resolver={resolver} />;
-  if (!m) return <div className="vacio"><h1>Todo clasificado</h1><p>Cuando anotes algo sin categoría, aparecerá aquí para que lo decidas con un toque.</p><button className="boton claro" onClick={traer}>Traer del correo</button></div>;
+  if (!m) return <div className="vacio"><h1>Todo clasificado</h1><p>Cuando anotes algo sin categoría, aparecerá aquí para que lo decidas con un toque.</p><button className="boton claro" onClick={traer}>Traer avisos</button></div>;
   const iguales = m.clave ? e.pendientes.filter((p) => p.id !== m.id && p.clave === m.clave && p.sentido === m.sentido).length : 0;
   const destinos = e.cuentas.filter((c) => c.id !== m.cuenta);
   const elegir = async (c: string, destino?: string) => {
@@ -209,7 +209,7 @@ export function App({ pedir, reiniciar, traerCorreos, salir }: { traerCorreos?: 
             <div className="mitad">
               {faltan > 0 && <a className="llamado" href="#clasificar"><span><b>{faltan === 1 ? '1 movimiento' : `${faltan} movimientos`} por revisar</b>Un toque y listo</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5L16 12L9 19" /></svg></a>}
               <Cuentas cuentas={e.cuentas} sinCuenta={e.sinCuenta} ejecutar={ejecutar} abrir={(x) => setVentana({ tipo: 'cuenta', id: x })} />
-              <div className="titulo"><h2>Últimos movimientos</h2><button className="enlace" onClick={() => setVentana({ tipo: 'correo' })}>Traer del correo</button></div>
+              <div className="titulo"><h2>Últimos movimientos</h2><button className="enlace" onClick={() => setVentana({ tipo: 'correo' })}>{reiniciar ? 'Traer del correo' : 'Conectar avisos'}</button></div>
               {e.movimientos.length === 0 ? <p>Todavía no hay movimientos en este mes.</p> : <ul className="lista">{e.movimientos.slice(0, 7).map((m) => <Fila key={m.id} m={m} cuentas={e.cuentas} hoy={e.hoy} abrir={() => setVentana({ tipo: 'movimiento', id: m.id })} />)}</ul>}
               {e.movimientos.length > 7 && <a className="enlace" href="#movimientos">Ver los {e.movimientos.length} del mes</a>}
             </div>

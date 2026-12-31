@@ -57,10 +57,12 @@ Entra a http://localhost:8787 y elige "Entrar en modo local".
 
 ## Avisos del banco
 
-Un script en el Gmail de cada persona (`correo/Codigo.gs`) busca cada 10 minutos los avisos de Yape, BCP y BBVA y los envía a Brotea. Se configura desde la app, en "Traer del correo".
+Un script en el Gmail de cada persona (`correo/Codigo.gs`) busca cada 5 minutos los avisos de Yape, BCP y BBVA y los envía a Brotea. Se configura desde la app, en "Conectar avisos".
 
 - El script tiene permiso de solo lectura y no envía códigos de seguridad ni estados de cuenta.
 - El servidor extrae monto, fecha y comercio con reglas fijas. No guarda el texto del correo ni lo manda a otro servicio.
+- En Android también puede leer las notificaciones de Yape y los bancos con [MacroDroid](https://www.macrodroid.com/), útil para ingresos que no llegan por correo. Se configura en "Conectar avisos".
+- Si algo no llegó, corrige el saldo de la cuenta y Brotea anota la diferencia por clasificar.
 - Si el banco avisa dos veces del mismo pago, queda uno. Si hay duda, pregunta.
 - Los últimos 4 dígitos del aviso dicen de qué cuenta salió el pago. Si no los reconoce, pregunta una vez. Nunca pide el número completo.
 - De otros bancos puedes llevar el saldo anotando a mano, hasta que alguien agregue la lectura de sus avisos.

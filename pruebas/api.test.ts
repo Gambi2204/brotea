@@ -82,6 +82,17 @@ describe.each([['D1', nuevoD1], ['memoria', async () => new AlmacenMemoria()]] a
     expect((await estado()).cuentas[0]).toMatchObject({ saldo: 0, banco: 'BCP' });
     expect((await pedir('PUT', `/cuentas/${id}`, cuenta({ tipo: 'credito', monto: null }))).estado).toBe(400);
   });
+  it('cuadrar anota la diferencia sin contarla dos veces', async () => {
+    const id = await crear(), tarjeta = await crear({ nombre: 'Crédito', tipo: 'credito', monto: 5000 });
+    await pedir('PUT', `/cuentas/${id}`, cuenta({ monto: 12000, ajustar: true }));
+    await pedir('PUT', `/cuentas/${tarjeta}`, cuenta({ nombre: 'Crédito', tipo: 'credito', monto: 4000, ajustar: true }));
+    expect(await saldos()).toEqual({ BCP: 12000, Crédito: -4000 });
+    const { pendientes } = await estado();
+    expect(pendientes.map((m) => [m.sentido, m.centimos, m.cuenta])).toEqual(expect.arrayContaining([['sale', 3000, id], ['entra', 1000, tarjeta]]));
+    await pedir('PUT', `/cuentas/${id}`, cuenta({ monto: 12000, ajustar: true }));
+    await pedir('PUT', `/cuentas/${id}`, cuenta({ monto: 100 }));
+    expect((await estado()).pendientes).toHaveLength(2);
+  });
   it('valida las cuentas', async () => {
     for (const x of [{ monto: null }, { monto: -1 }, { banco: '' }, { nombre: ' ' }, { terminaciones: ['4111111111111111'] }]) expect((await pedir('POST', '/cuentas', cuenta(x))).estado).toBe(400);
     expect((await pedir('POST', '/movimientos', gasto({ cuenta: 'ajena' }))).estado).toBe(400);

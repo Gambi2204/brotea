@@ -59,7 +59,7 @@ it('limpia nombres de comercio', () => {
     .toEqual(['Netflix', 'Steam Purchase', 'Bazar Los Pinos', 'Google One', 'Plinio Sac', 'Hogar']);
 });
 it('dos pagos iguales del mismo formato son dos pagos', () => {
-  const m = { sentido: 'sale' as const, centimos: 1500, fecha: '2026-12-24', origen: 'Yape', clave: 'x', categoria: null, aviso: 'yape-servicio', creado: '2026-12-24T10:00:00Z' };
+  const m = { detalle: 'x', sentido: 'sale' as const, centimos: 1500, fecha: '2026-12-24', origen: 'Yape', clave: 'x', categoria: null, aviso: 'yape-servicio', creado: '2026-12-24T10:00:00Z' };
   expect(comparar(m, { ...m, creado: '2026-12-24T10:03:00Z' })).toBeNull();
   expect(comparar(m, { ...m, aviso: 'bcp-consumo', origen: 'BCP' })).toBe('quizas');
   expect(comparar(m, { ...m, aviso: 'bcp-consumo', origen: 'BCP', creado: '2026-12-24T12:00:00Z' })).toBeNull();

@@ -34,6 +34,8 @@ const esquemaCuenta = z.object({
   /** Lo que hay ahora o, en una tarjeta de crédito, lo que se debe. null: no cambiarlo. */
   monto: z.number().int().min(0).max(99_999_999_999).nullable(),
   linea: centimos.nullable(), terminaciones: z.array(terminacion).max(6), yape: z.boolean(),
+  /** Al corregir el saldo, anotar la diferencia como un movimiento por clasificar. */
+  ajustar: z.boolean().default(false),
 }).refine((c) => c.tipo === 'efectivo' || c.banco, 'Elige el banco o la app');
 const esquemaMeta = z.object({
   nombre: z.string().trim().min(1, 'Ponle un nombre a la meta').max(60),
@@ -43,7 +45,7 @@ const esquemaMeta = z.object({
 const esquemaAporte = z.object({ centimos: z.number().int().refine((n) => n !== 0 && Math.abs(n) <= 99_999_999_999), fecha });
 
 /** Quita lo que no aplica a cada tipo de cuenta. */
-const ordenar = (d: Omit<z.infer<typeof esquemaCuenta>, 'monto'>) => ({
+const ordenar = (d: Omit<z.infer<typeof esquemaCuenta>, 'monto' | 'ajustar'>) => ({
   ...d, banco: d.tipo === 'efectivo' ? '' : nombreDeBanco(d.banco), linea: d.tipo === 'credito' ? d.linea : null,
   yape: d.yape && d.tipo === 'debito', terminaciones: d.tipo === 'efectivo' ? [] : [...new Set(d.terminaciones)],
 });
@@ -213,7 +215,7 @@ export function crearApi({ persona, hoy }: Opciones) {
 
   api.post('/cuentas', async (c) => {
     const { almacen: a } = c.get('persona');
-    const { monto, ...d } = await leer(c, esquemaCuenta);
+    const { monto, ajustar: _, ...d } = await leer(c, esquemaCuenta);
     if (monto === null) throw new ErrorApi(400, 'Escribe cuánto hay ahora');
     if ((await a.cuentas()).length >= 20) throw new ErrorApi(409, 'Puedes tener hasta 20 cuentas');
     const ahora = new Date().toISOString();
@@ -224,13 +226,22 @@ export function crearApi({ persona, hoy }: Opciones) {
   });
   api.put('/cuentas/:id', async (c) => {
     const { almacen: a } = c.get('persona');
-    const { monto, ...d } = await leer(c, esquemaCuenta);
+    const { monto, ajustar, ...d } = await leer(c, esquemaCuenta);
     const antes = await buscarCuenta(a, c.req.param('id'));
     if (monto === null && (antes.tipo === 'credito') !== (d.tipo === 'credito')) throw new ErrorApi(400, 'Escribe cuánto hay ahora');
-    const saldo = monto === null ? {} : { saldo: d.tipo === 'credito' ? -monto : monto, desde: new Date().toISOString() };
+    const ahora = new Date().toISOString();
+    const saldo = monto === null ? {} : { saldo: d.tipo === 'credito' ? -monto : monto, desde: ahora };
+    const actual = (await verCuentas(a)).find((x) => x.id === antes.id)!.actual;
+    const diferencia = 'saldo' in saldo && ajustar && (antes.tipo === 'credito') === (d.tipo === 'credito') ? saldo.saldo! - actual : 0;
     const cuenta: Cuenta = { ...antes, ...ordenar(d), ...saldo };
     await a.cambiarCuenta(cuenta);
     await alGuardarCuenta(a, cuenta);
+    // Lleva la misma hora que el saldo nuevo, que ya la incluye: no se descuenta otra vez.
+    if (diferencia) await a.crearMovimiento({
+      id: crypto.randomUUID(), sentido: diferencia > 0 ? 'entra' : 'sale', centimos: Math.abs(diferencia), fecha: hoyEnLima(new Date(ahora)),
+      detalle: `Diferencia en ${cuenta.nombre}`, clave: '', categoria: null, origen: 'manual', creado: ahora, aviso: null, doble: null,
+      cuenta: cuenta.id, destino: null, terminacion: null,
+    });
     return c.json({ cuenta });
   });
   api.delete('/cuentas/:id', async (c) => {

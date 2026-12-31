@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import guion from '../../correo/Codigo.gs?raw';
 import manifiesto from '../../correo/appsscript.json?raw';
-import { Dialogo } from './Dialogos';
+import { Dialogo, Lados } from './Dialogos';
+import { Telefono } from './Telefono';
 
 interface Conexion { conectado: boolean; titular: string; ultimo: string | null }
 
@@ -14,7 +15,14 @@ export function Copiar({ texto, children, principal }: { texto: string; children
 }
 
 export function DialogoCorreo({ cerrar, probar }: { cerrar: () => void; probar?: () => Promise<unknown> }) {
-  return <Dialogo titulo="Traer del correo" cerrar={cerrar}>{probar ? <Prueba probar={probar} cerrar={cerrar} /> : <Conectar />}</Dialogo>;
+  const [via, setVia] = useState<'correo' | 'celular'>('correo');
+  if (probar) return <Dialogo titulo="Traer del correo" cerrar={cerrar}><Prueba probar={probar} cerrar={cerrar} /></Dialogo>;
+  return (
+    <Dialogo titulo="Conectar avisos" cerrar={cerrar}>
+      <div className="vias"><Lados nombre="De dónde llegan" valor={via} cambiar={setVia} opciones={[['correo', 'Correo'], ['celular', 'Celular Android']]} /></div>
+      {via === 'correo' ? <Conectar /> : <Telefono />}
+    </Dialogo>
+  );
 }
 
 function Prueba({ probar, cerrar }: { probar: () => Promise<unknown>; cerrar: () => void }) {

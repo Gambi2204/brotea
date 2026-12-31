@@ -50,7 +50,9 @@ export function FormCuenta({ actual, cuentas, ejecutar, cerrar, otra }: { actual
   const [monto, setMonto] = useState(montoInicial);
   const [linea, setLinea] = useState(actual?.linea ? aTexto(actual.linea) : '');
   const [digitos, setDigitos] = useState(actual?.terminaciones.join(', ') ?? '');
-  const [yape, setYape] = useState(actual?.yape ?? false), [seguro, setSeguro] = useState(false);
+  const [yape, setYape] = useState(actual?.yape ?? false), [seguro, setSeguro] = useState(false), [ajustar, setAjustar] = useState(true);
+  const nuevo = leerSaldo(monto);
+  const diferencia = actual && monto !== montoInicial && nuevo !== null && (actual.tipo === 'credito') === (tipo === 'credito') ? (tipo === 'credito' ? -nuevo : nuevo) - actual.actual : 0;
   const elBanco = nombreDeBanco(banco.trim()), propuesto = tipo === 'efectivo' ? 'Efectivo' : tipo === 'credito' && elBanco ? `${elBanco} crédito` : elBanco;
   const conYape = cuentas.find((c) => c.yape && c.id !== actual?.id);
 
@@ -64,7 +66,7 @@ export function FormCuenta({ actual, cuentas, ejecutar, cerrar, otra }: { actual
     const terminaciones = tipo === 'efectivo' ? [] : digitos.split(/[\s,]+/).filter(Boolean);
     if (terminaciones.some((t) => !/^\d{4}$/.test(t))) return 'Pon solo los últimos 4 dígitos, nunca el número completo';
     return ejecutar(actual ? 'PUT' : 'POST', `/cuentas${actual ? `/${actual.id}` : ''}`,
-      { tipo, banco: elBanco, nombre: nombre.trim() || propuesto, monto: cuanto, linea: lineaC, terminaciones, yape: yape && tipo === 'debito' },
+      { tipo, banco: elBanco, nombre: nombre.trim() || propuesto, monto: cuanto, linea: lineaC, terminaciones, yape: yape && tipo === 'debito', ajustar: ajustar && diferencia !== 0 },
       actual ? 'Cambios guardados' : 'Cuenta agregada').then((ok) => (ok && despues(), ok));
   };
   const [seguir, setSeguir] = useState(false);
@@ -77,6 +79,8 @@ export function FormCuenta({ actual, cuentas, ejecutar, cerrar, otra }: { actual
         {tipo !== 'efectivo' && <label>Banco o app<input id="banco" list="bancos" maxLength={40} autoComplete="off" value={banco} onChange={(e) => setBanco(e.target.value)} placeholder="BCP, Interbank, Scotiabank..." />
           <datalist id="bancos">{BANCOS.map((b) => <option key={b} value={b} />)}</datalist></label>}
         <Monto etiqueta={tipo === 'credito' ? '¿Cuánto debes ahora?' : '¿Cuánto tienes ahora?'} valor={monto} cambiar={setMonto} />
+        {diferencia !== 0 && <label className="casilla"><input id="ajustar" type="checkbox" checked={ajustar} onChange={(e) => setAjustar(e.target.checked)} />
+          <span>Anotar <b className={diferencia > 0 ? 'entra' : 'sale'}>{dinero(Math.abs(diferencia))}</b> como {diferencia > 0 ? 'ingreso' : 'gasto'} por clasificar</span></label>}
         {tipo === 'credito' && <Monto id="linea" etiqueta="Línea de crédito total (opcional)" valor={linea} cambiar={setLinea} />}
         {tipo === 'debito' && elBanco !== 'Yape' && <label className="casilla"><input id="yape" type="checkbox" checked={yape} onChange={(e) => setYape(e.target.checked)} />
           <span>Mi Yape usa esta cuenta{yape && conYape && ` (ahora está en ${conYape.nombre})`}</span></label>}
@@ -85,8 +89,8 @@ export function FormCuenta({ actual, cuentas, ejecutar, cerrar, otra }: { actual
           {tipo !== 'efectivo' && <label>Últimos 4 dígitos (opcional)<input id="digitos" inputMode="numeric" autoComplete="off" maxLength={40} value={digitos} onChange={(e) => setDigitos(e.target.value)} placeholder="1234" /></label>}
         </div>
         {tipo !== 'efectivo' && elBanco && <p className="nota">{CON_AVISOS.includes(elBanco)
-          ? 'Si conectaste tu correo, sus avisos actualizan este saldo. Lo que el banco no avise, anótalo a mano.'
-          : 'Todavía no leemos los avisos de este banco: anota sus movimientos a mano o corrige el saldo cuando quieras.'}</p>}
+          ? 'Si conectaste tus avisos, este saldo se actualiza solo. Si algo no llegó, corrige el monto y Brotea anota la diferencia.'
+          : 'Todavía no leemos los correos de este banco. Anota sus movimientos a mano o corrige el monto cuando quieras: Brotea anota la diferencia.'}</p>}
         {error}
         <footer>
           {actual && (seguro

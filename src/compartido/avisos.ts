@@ -155,12 +155,21 @@ export function adivinar(sentido: Sentido, detalle: string): string | null {
   return CONOCIDOS.find(([r]) => r.test(t))?.[1] ?? null;
 }
 
-interface Parecible { sentido: Sentido; centimos: number; fecha: string; origen: string; clave: string; categoria: string | null; aviso: string | null; creado: string }
-const CERCA = 10 * 60_000;
+interface Parecible { detalle: string; sentido: Sentido; centimos: number; fecha: string; origen: string; clave: string; categoria: string | null; aviso: string | null; creado: string }
+const CERCA = 10 * 60_000, CERCA_APP = 30 * 60_000;
+const deApp = (m: Parecible) => Boolean(m.aviso?.startsWith('app-'));
+/** Un yapeo recibido lo notifica Yape y lo manda por correo el BCP. */
+const mismoOrigen = (a: string, b: string) => a === b || [a, b].sort().join() === 'BCP,Yape';
 
 /** 'mismo': dos correos del mismo pago. 'quizas': se le pregunta a la persona. */
 export function comparar(nuevo: Parecible, otro: Parecible): 'mismo' | 'quizas' | null {
-  if (nuevo.sentido !== otro.sentido || nuevo.centimos !== otro.centimos || nuevo.categoria === PROPIA || otro.categoria === PROPIA) return null;
+  if (nuevo.sentido !== otro.sentido || nuevo.centimos !== otro.centimos) return null;
+  // La notificación llega al instante y el correo después: el nombre puede venir abreviado o faltar.
+  if (otro.aviso !== null && deApp(nuevo) !== deApp(otro)) {
+    if (!mismoOrigen(nuevo.origen, otro.origen) || Math.abs(Date.parse(nuevo.creado) - Date.parse(otro.creado)) > CERCA_APP) return null;
+    return !nuevo.detalle || !otro.detalle || nuevo.clave === otro.clave || mismaPersona(nuevo.detalle, otro.detalle) ? 'mismo' : 'quizas';
+  }
+  if (nuevo.categoria === PROPIA || otro.categoria === PROPIA) return null;
   if (otro.aviso === null) return nuevo.fecha === otro.fecha ? 'quizas' : null;
   // Dos avisos del mismo formato son dos pagos, aunque el monto y el comercio coincidan.
   if (nuevo.aviso === otro.aviso || Math.abs(Date.parse(nuevo.creado) - Date.parse(otro.creado)) > CERCA) return null;

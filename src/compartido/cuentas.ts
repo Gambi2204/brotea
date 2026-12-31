@@ -35,7 +35,7 @@ export function ubicar(l: Leido, cuentas: Cuenta[]): { cuenta: string | null; de
   const delBanco = cuentas.filter((c) => c.banco === l.origen);
   const porDigitos = (t: string | null) => (t ? unica(delBanco.filter((c) => c.terminaciones.includes(t))) : null);
   const debito = delBanco.filter((c) => c.tipo === 'debito');
-  const conTarjeta = l.aviso === 'bbva-consumo' || l.aviso === 'bbva-qr';
+  const conTarjeta = l.aviso === 'bbva-consumo' || l.aviso === 'bbva-qr' || l.aviso === 'app-consumo';
 
   const cuenta = l.origen === 'Yape' ? conYape
     : porDigitos(l.terminacion) ?? unica(conTarjeta ? delBanco : debito) ?? (l.aviso === 'bcp-yapeo-recibido' ? debito.find((c) => c.yape) ?? null : null);
