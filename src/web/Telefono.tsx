@@ -6,6 +6,8 @@ const RESULTADOS: Record<string, string> = {
   nuevo: 'se anotó', repetido: 'ya estaba anotada', ignorado: 'no era un movimiento', desconocido: 'no reconocí el formato',
 };
 
+const CUERPO = '{not_app_name}\n{not_title}\n{notification}';
+
 export function Telefono() {
   const [x, setX] = useState<Conexion | null>(null), [clave, setClave] = useState(''), [error, setError] = useState('');
   const pedir = async <T,>(metodo: string) => {
@@ -19,12 +21,13 @@ export function Telefono() {
 
   if (clave) return <>
     <ol className="pasos">
-      <li>Instala <a href="https://play.google.com/store/apps/details?id=com.arlosoft.macrodroid" target="_blank" rel="noreferrer">MacroDroid</a> y dale acceso a las notificaciones cuando lo pida.</li>
-      <li>Crea una macro. En Disparadores elige Notificación, "Notificación recibida", y marca solo Yape y las apps de tus bancos. En el contenido deja "Cualquiera".</li>
-      <li>En Acciones elige "Solicitud HTTP" (HTTP Request) con método POST y esta dirección. <Copiar texto={`${location.origin}/entrada/notificaciones`}>Copiar dirección</Copiar></li>
-      <li>En los encabezados agrega uno llamado Authorization, con este valor. <Copiar texto={`Bearer ${clave}`}>Copiar valor</Copiar></li>
-      <li>En el cuerpo elige texto (text/plain) y pon, cada uno en su línea, el nombre de la app, el título y el texto de la notificación. Se insertan con el botón "..." de textos mágicos.</li>
-      <li>Guarda la macro y quita a MacroDroid el ahorro de batería, para que Android no la apague.</li>
+      <li>Instala <a href="https://play.google.com/store/apps/details?id=com.arlosoft.macrodroid" target="_blank" rel="noreferrer">MacroDroid</a>, crea una macro y ponle de nombre Brotea.</li>
+      <li>En Disparadores (rojo) toca +, busca "notificación" con la lupa y elige Notificación recibida. Cambia "Todas las aplicaciones" por solo Yape y las apps de tus bancos. Deja "Cualquiera" y acepta el permiso para leer notificaciones.</li>
+      <li>En Acciones (azul) toca +, busca "HTTP" y elige Solicitud HTTP. Pon el método POST y esta dirección. <Copiar texto={`${location.origin}/entrada/notificaciones`}>Copiar dirección</Copiar></li>
+      <li>En la pestaña Cuerpo del Contenido elige text/plain y pega esto. Deben quedar tres líneas, en ese orden. <Copiar texto={CUERPO}>Copiar cuerpo</Copiar></li>
+      <li>En la pestaña Parámetros de Encabezado toca +. El nombre es Authorization y el valor, este. <Copiar texto={`Bearer ${clave}`}>Copiar valor</Copiar></li>
+      <li>Dale al ✓, sal con la flecha y guarda. En los ajustes del celular, deja a MacroDroid sin ahorro de batería; en Xiaomi activa también Inicio automático.</li>
+      <li>Pide que te yapeen S/ 1 y vuelve aquí: debe decir que se anotó.</li>
     </ol>
     <p className="nota">El valor de Authorization es una clave y no se vuelve a mostrar. No la compartas.</p>
     <footer><button className="boton" onClick={() => { setClave(''); void cargar(); }}>Listo</button></footer>
