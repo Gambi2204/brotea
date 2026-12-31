@@ -1,10 +1,11 @@
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 import {
-  CATEGORIAS, ETAPAS, PROPIA, claveDe, fechaValida, hoyEnLima, nivelDe, resumir, verMeta,
+  CATEGORIAS, ETAPAS, PROPIA, claveDe, fechaValida, hoyEnLima, nivelDe, resumir, sumarDias, verMeta,
   type Cuenta, type CuentaVista, type Estado, type Logro, type Meta, type Movimiento, type Sentido,
 } from '../compartido/dominio';
 import { nombreDeBanco, saldoActual } from '../compartido/cuentas';
+import { HISTORIA, reconocer, sugerir, type PagoFijo } from '../compartido/pagos';
 import type { Almacen } from './almacen';
 
 z.config({ jitless: true }); // sin eval: lo exigen las políticas de seguridad de contenido
@@ -44,6 +45,16 @@ const esquemaMeta = z.object({
   objetivo: centimos, limite: fecha.nullable(),
   planta: z.enum(['flor', 'cactus', 'arbusto', 'arbol']),
 });
+const dia = z.number().int().min(1).max(31);
+const esquemaPlan = z.object({ diasCobro: z.array(dia).max(2), apartarMetas: z.boolean() });
+const esquemaPago = z.object({
+  nombre: z.string().trim().min(1, 'Ponle un nombre al pago').max(60),
+  centimos: centimos.nullable(), dia, categoria: z.string().nullable(), cuenta: z.string().nullable(), tarjeta: z.string().nullable(),
+  /** Comercio con el que se reconoce, si viene de una sugerencia. */
+  clave: z.string().max(120).optional(),
+}).refine((p) => p.tarjeta || p.centimos, 'Escribe cuánto pagas')
+  .refine((p) => p.categoria === null || (p.categoria !== PROPIA && esCategoria('sale', p.categoria)), 'Esa categoría no existe');
+const mesValido = (m: string) => fechaValida(`${m}-01`);
 const esquemaAporte = z.object({ centimos: z.number().int().refine((n) => n !== 0 && Math.abs(n) <= 99_999_999_999), fecha });
 
 /** Quita lo que no aplica a cada tipo de cuenta. */
@@ -140,8 +151,9 @@ export function crearApi({ persona, hoy }: Opciones) {
     const { id, nombre, almacen: a } = c.get('persona');
     const mes = c.req.query('mes') ?? hoy().slice(0, 7);
     if (!fechaValida(`${mes}-01`)) throw new ErrorApi(400, 'El mes no es válido');
-    const [movimientos, pendientes, dudosos, metas, aportes, logros, cuentas, sinCuenta] = await Promise.all([
+    const [movimientos, pendientes, dudosos, metas, aportes, logros, cuentas, sinCuenta, fijos, historia] = await Promise.all([
       a.movimientosDelMes(mes), a.pendientes(), a.dudosos(), a.metas(), a.aportes(), a.logros(), verCuentas(a), a.sinCuenta(),
+      a.fijos(), a.movimientosEntre(sumarDias(hoy(), -HISTORIA), hoy()),
     ]);
     return c.json<Estado>({
       usuario: { id, nombre }, mes, hoy: hoy(), movimientos, pendientes, dudosos, logros, cuentas,
@@ -152,6 +164,10 @@ export function crearApi({ persona, hoy }: Opciones) {
       },
       metas: metas.map((m) => verMeta(m, aportes.filter((x) => x.metaId === m.id), hoy())),
       nivel: nivelDe(logros.reduce((s, l) => s + l.xp, 0)),
+      fijos: {
+        plan: fijos.plan, pagos: fijos.pagos, pagados: reconocer(fijos.pagos, fijos.hechos, historia, hoy()),
+        sugerencias: sugerir(historia, fijos.pagos, fijos.plan.descartados, hoy()),
+      },
     });
   });
 
@@ -286,6 +302,67 @@ export function crearApi({ persona, hoy }: Opciones) {
     const ok = await a.crearAporte({ ...d, id: crypto.randomUUID(), metaId: id, creado: new Date().toISOString() });
     if (!ok) throw new ErrorApi(409, 'No puedes retirar más de lo que hay en la meta');
     return c.json({ logros: await premiarMeta(a, id) }, 201);
+  });
+
+  api.put('/plan', async (c) => {
+    const { almacen: a } = c.get('persona');
+    const d = await leer(c, esquemaPlan);
+    await a.guardarPlan({ ...(await a.fijos()).plan, ...d, diasCobro: [...new Set(d.diasCobro)].sort((x, y) => x - y) });
+    return c.json({});
+  });
+  api.post('/plan/descartar', async (c) => {
+    const { almacen: a } = c.get('persona');
+    const { clave } = await leer(c, z.object({ clave: z.string().min(1).max(120) }));
+    const { plan } = await a.fijos();
+    await a.guardarPlan({ ...plan, descartados: [...new Set([...plan.descartados, clave])].slice(-100) });
+    return c.json({});
+  });
+
+  const buscarPago = async (a: Almacen, id: string) => {
+    const p = (await a.fijos()).pagos.find((x) => x.id === id);
+    if (!p) throw new ErrorApi(404, 'Ese pago fijo ya no existe');
+    return p;
+  };
+  const leerPago = async (c: Context, a: Almacen, antes?: PagoFijo) => {
+    const { clave, ...d } = await leer(c, esquemaPago);
+    const cuentas = await a.cuentas();
+    if (d.cuenta && !cuentas.some((x) => x.id === d.cuenta)) throw new ErrorApi(400, 'Esa cuenta ya no existe');
+    if (d.tarjeta && !cuentas.some((x) => x.id === d.tarjeta && x.tipo === 'credito')) throw new ErrorApi(400, 'Elige una tarjeta de crédito');
+    if (d.tarjeta) return { ...d, categoria: null, clave: '' };
+    // Si ya aprendió con qué nombre llega, cambiarle el título no lo olvida.
+    const aprendida = antes?.clave && antes.clave !== claveDe(antes.nombre) ? antes.clave : undefined;
+    return { ...d, clave: clave || aprendida || claveDe(d.nombre) };
+  };
+  api.post('/pagos', async (c) => {
+    const { almacen: a } = c.get('persona');
+    const d = await leerPago(c, a);
+    if ((await a.fijos()).pagos.length >= 50) throw new ErrorApi(409, 'Puedes tener hasta 50 pagos fijos');
+    const pago: PagoFijo = { ...d, id: crypto.randomUUID(), creado: new Date().toISOString() };
+    await a.crearPago(pago);
+    return c.json({ pago }, 201);
+  });
+  api.put('/pagos/:id', async (c) => {
+    const { almacen: a } = c.get('persona');
+    const antes = await buscarPago(a, c.req.param('id'));
+    await a.cambiarPago({ ...antes, ...await leerPago(c, a, antes) });
+    return c.json({});
+  });
+  api.delete('/pagos/:id', async (c) => {
+    if (!(await c.get('persona').almacen.borrarPago(c.req.param('id')))) throw new ErrorApi(404, 'Ese pago fijo ya no existe');
+    return c.json({});
+  });
+  api.post('/pagos/:id/hecho', async (c) => {
+    const { almacen: a } = c.get('persona');
+    const d = await leer(c, z.object({ mes: z.string().refine(mesValido, 'El mes no es válido'), movimiento: z.string().optional() }));
+    const p = await buscarPago(a, c.req.param('id'));
+    const m = d.movimiento ? await buscarMovimiento(a, d.movimiento) : null;
+    if (m?.clave && !p.tarjeta) await a.cambiarPago({ ...p, clave: m.clave });
+    await a.marcarPago({ pago: p.id, mes: d.mes });
+    return c.json({});
+  });
+  api.delete('/pagos/:id/hecho/:mes', async (c) => {
+    await c.get('persona').almacen.desmarcarPago({ pago: c.req.param('id'), mes: c.req.param('mes') });
+    return c.json({});
   });
 
   return api;

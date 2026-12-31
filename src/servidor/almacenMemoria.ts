@@ -1,10 +1,12 @@
 import type { Aporte, Cuenta, Logro, Meta, Movimiento, Sentido, SinCuenta } from '../compartido/dominio';
+import { PLAN_VACIO, type Hecho, type PagoFijo, type Plan } from '../compartido/pagos';
 import type { Almacen } from './almacen';
 
 export interface Datos {
   movimientos: Movimiento[]; reglas: Record<string, string>; metas: Meta[]; aportes: Aporte[]; logros: Logro[]; vistos: string[]; cuentas: Cuenta[];
+  plan: Plan; pagos: PagoFijo[]; hechos: Hecho[];
 }
-export const datosVacios = (): Datos => ({ movimientos: [], reglas: {}, metas: [], aportes: [], logros: [], vistos: [], cuentas: [] });
+export const datosVacios = (): Datos => ({ movimientos: [], reglas: {}, metas: [], aportes: [], logros: [], vistos: [], cuentas: [], plan: PLAN_VACIO, pagos: [], hechos: [] });
 
 const recientes = <T extends { fecha: string; creado: string }>(xs: T[]) =>
   [...xs].sort((a, b) => b.fecha.localeCompare(a.fecha) || b.creado.localeCompare(a.creado));
@@ -70,6 +72,7 @@ export class AlmacenMemoria implements Almacen {
     const antes = this.datos.cuentas.length;
     this.datos.cuentas = this.datos.cuentas.filter((c) => c.id !== id);
     this.datos.movimientos = this.datos.movimientos.map((m) => ({ ...m, cuenta: m.cuenta === id ? null : m.cuenta, destino: m.destino === id ? null : m.destino }));
+    this.datos.pagos = this.datos.pagos.filter((p) => p.tarjeta !== id).map((p) => (p.cuenta === id ? { ...p, cuenta: null } : p));
     return this.listo(this.datos.cuentas.length < antes);
   }
   async movimientosConCuenta(desde: string) { return this.datos.movimientos.filter((m) => m.fecha >= desde && (m.cuenta || m.destino)); }
@@ -85,6 +88,19 @@ export class AlmacenMemoria implements Almacen {
     this.datos.movimientos = this.datos.movimientos.map((m) => (!m.cuenta && m.origen === origen && m.terminacion === terminacion ? { ...m, cuenta } : m));
     return this.listo(undefined);
   }
+
+  async fijos() { const { plan, pagos, hechos } = this.datos; return { plan, pagos: [...pagos], hechos }; }
+  guardarPlan(p: Plan) { this.datos.plan = p; return this.listo(undefined); }
+  crearPago(p: PagoFijo) { this.datos.pagos.push(p); return this.listo(undefined); }
+  cambiarPago(p: PagoFijo) { this.datos.pagos = this.datos.pagos.map((x) => (x.id === p.id ? p : x)); return this.listo(undefined); }
+  borrarPago(id: string) {
+    const antes = this.datos.pagos.length;
+    this.datos.pagos = this.datos.pagos.filter((p) => p.id !== id);
+    this.datos.hechos = this.datos.hechos.filter((h) => h.pago !== id);
+    return this.listo(this.datos.pagos.length < antes);
+  }
+  marcarPago(h: Hecho) { void this.desmarcarPago(h); this.datos.hechos.push(h); return this.listo(undefined); }
+  desmarcarPago(h: Hecho) { this.datos.hechos = this.datos.hechos.filter((x) => x.pago !== h.pago || x.mes !== h.mes); return this.listo(undefined); }
 
   async metas() { return [...this.datos.metas].sort((a, b) => a.creado.localeCompare(b.creado)); }
   crearMeta(m: Meta) { this.datos.metas.push(m); return this.listo(undefined); }

@@ -98,12 +98,18 @@ input:not([type=checkbox]), select, .monto span { width: 100%; min-height: 48px;
 .portada { min-height: 100dvh; display: flex; flex-direction: column; background: var(--cielo) } .portada .jardin { flex: 1; display: flex; align-items: flex-end }
 .presentacion { padding-block: clamp(36px, 7vh, 80px) 24px; width: 100% } .presentacion h1 { font-size: clamp(36px, 5.500vw, 60px); max-width: 15ch; line-height: 1.02 } .presentacion p { font-size: 19px; max-width: 46ch; margin: 16px 0 22px } .fila { display: flex; gap: 10px; flex-wrap: wrap } .presentacion .legal { font-size: 15px; margin: 16px 0 0 } .portada .claro { background: var(--fondo) }
 
+.pagos section { margin-bottom: 30px } .pagos h1 { font-size: 24px } .pagos .invitacion p { margin: 8px 0 16px } .pagos .mitad > .titulo { margin-block: -9px 8px }
+.cuenta-clara { margin: 22px 0 6px } .cuenta-clara div { display: flex; justify-content: space-between; align-items: baseline; gap: 14px; padding: 11px 0; border-top: 1px solid var(--linea) } .cuenta-clara dt { font-size: 16px } .cuenta-clara dd { flex: none } .cuenta-clara div:last-child { border-top: 2px solid var(--tinta) } .cuenta-clara div:last-child dt { color: var(--tinta); font-weight: 600 }
+.sugerencia { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 11px 0 } .sugerencia span:first-child { display: grid; min-width: 0; overflow-wrap: anywhere } .sugerencia span:last-child { display: flex; flex: none } .sugerencia small { font-size: 14px; color: var(--suave) } .sugerencia .boton { min-height: 44px; padding: 8px 16px }
+.principal dd + dd { font-size: 16px }
+
+@media (min-width: 761px) and (max-width: 980px) { .cabecera .ancho { gap: 16px } nav a { padding-inline: 9px } nav a svg { display: none } }
 @media (max-width: 760px) {
   .cabecera .ancho { justify-content: space-between; height: 58px }
   nav { position: fixed; inset: auto 0 0; background: var(--alto); border-top: 1px solid var(--linea); padding: 6px 10px max(6px, env(safe-area-inset-bottom, 0px)); z-index: 4 }
   nav a { flex: 1; flex-direction: column; gap: 2px; font-size: 13px; padding: 6px 4px; position: relative } nav a[aria-current] { background: none; color: var(--verde) } nav em { position: absolute; top: 2px; left: calc(50% + 8px) }
   .macetas { padding-top: 34px } .macetas li { flex-basis: 146px }
-  .tablero { grid-template-columns: minmax(0, 1fr); padding-top: 22px } .principal dd { font-size: 42px }
+  .tablero { grid-template-columns: minmax(0, 1fr); padding-top: 22px } .principal dd:not(dd + dd) { font-size: 42px }
   .nuevo { position: fixed; inset: auto 16px 82px auto; border-radius: 18px; padding: 14px 22px 14px 16px; box-shadow: 0 6px 18px #0003 } .aviso { bottom: 146px } .pie { padding-bottom: 160px }
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important } }

@@ -1,3 +1,5 @@
+import type { Fijos } from './pagos';
+
 export type Sentido = 'entra' | 'sale';
 export type Planta = 'flor' | 'cactus' | 'arbusto' | 'arbol';
 
@@ -41,7 +43,7 @@ export interface Estado {
   resumen: { entra: number; sale: number; separado: number; porCategoria: { categoria: string; centimos: number }[] };
   movimientos: Movimiento[]; pendientes: Movimiento[]; dudosos: Dudoso[]; metas: MetaVista[];
   cuentas: CuentaVista[]; sinCuenta: SinCuenta[];
-  logros: Logro[]; nivel: Nivel;
+  logros: Logro[]; nivel: Nivel; fijos: Fijos;
 }
 export interface Nivel { nivel: number; xp: number; desde: number; hasta: number }
 

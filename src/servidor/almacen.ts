@@ -1,4 +1,5 @@
 import type { Aporte, Cuenta, Dudoso, Logro, Meta, Movimiento, Sentido, SinCuenta } from '../compartido/dominio';
+import type { Hecho, PagoFijo, Plan } from '../compartido/pagos';
 
 /** Datos de UNA persona. Quien lo construye fija a quién pertenece; las rutas no pueden pedir los de otra. */
 export interface Almacen {
@@ -35,6 +36,14 @@ export interface Almacen {
   /** Terminaciones que llegaron en avisos y todavía no tienen cuenta. */
   sinCuenta(): Promise<SinCuenta[]>;
   asignarTerminacion(cuenta: string, origen: string, terminacion: string): Promise<void>;
+
+  fijos(): Promise<{ plan: Plan; pagos: PagoFijo[]; hechos: Hecho[] }>;
+  guardarPlan(p: Plan): Promise<void>;
+  crearPago(p: PagoFijo): Promise<void>;
+  cambiarPago(p: PagoFijo): Promise<void>;
+  borrarPago(id: string): Promise<boolean>;
+  marcarPago(h: Hecho): Promise<void>;
+  desmarcarPago(h: Hecho): Promise<void>;
 
   metas(): Promise<Meta[]>;
   crearMeta(m: Meta): Promise<void>;

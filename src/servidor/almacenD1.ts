@@ -1,8 +1,10 @@
 import type { Aporte, Cuenta, Dudoso, Logro, Meta, Movimiento, Sentido, SinCuenta } from '../compartido/dominio';
+import type { Hecho, PagoFijo, Plan } from '../compartido/pagos';
 import type { Almacen } from './almacen';
 
 const MOV = 'id, sentido, centimos, fecha, detalle, clave, categoria, origen, creado, aviso, doble, cuenta, destino, terminacion';
 const CUE = 'id, nombre, banco, tipo, saldo, linea, terminaciones, yape, desde, creado';
+const PAG = 'id, nombre, centimos, dia, categoria, cuenta, tarjeta, clave, creado';
 type FilaCuenta = Omit<Cuenta, 'terminaciones' | 'yape'> & { terminaciones: string; yape: number };
 
 export class AlmacenD1 implements Almacen {
@@ -100,9 +102,11 @@ export class AlmacenD1 implements Almacen {
     const r = await this.bd.batch([
       this.sql('UPDATE movimiento SET cuenta = NULL WHERE usuario_id = ?1 AND cuenta = ?2', id),
       this.sql('UPDATE movimiento SET destino = NULL WHERE usuario_id = ?1 AND destino = ?2', id),
+      this.sql('UPDATE pago SET cuenta = NULL WHERE usuario_id = ?1 AND cuenta = ?2', id),
+      this.sql('DELETE FROM pago WHERE usuario_id = ?1 AND tarjeta = ?2', id),
       this.sql('DELETE FROM cuenta WHERE usuario_id = ?1 AND id = ?2', id),
     ]);
-    return r[2]!.meta.changes > 0;
+    return r.at(-1)!.meta.changes > 0;
   }
   movimientosConCuenta(desde: string) {
     return this.todas<Movimiento>(`SELECT ${MOV} FROM movimiento WHERE usuario_id = ?1 AND fecha >= ?2 AND (cuenta IS NOT NULL OR destino IS NOT NULL)`, desde);
@@ -113,6 +117,42 @@ export class AlmacenD1 implements Almacen {
   }
   async asignarTerminacion(cuenta: string, origen: string, terminacion: string) {
     await this.sql('UPDATE movimiento SET cuenta = ?2 WHERE usuario_id = ?1 AND origen = ?3 AND terminacion = ?4 AND cuenta IS NULL', cuenta, origen, terminacion).run();
+  }
+
+  async fijos() {
+    const [plan, pagos, hechos] = await this.bd.batch([
+      this.sql('SELECT dias_cobro, apartar_metas, descartados FROM plan WHERE usuario_id = ?1'),
+      this.sql(`SELECT ${PAG} FROM pago WHERE usuario_id = ?1 ORDER BY creado`),
+      this.sql('SELECT pago_id AS pago, mes FROM pago_hecho WHERE usuario_id = ?1'),
+    ]) as [D1Result<{ dias_cobro: string | null; apartar_metas: number; descartados: string }>, D1Result<PagoFijo>, D1Result<Hecho>];
+    const p = plan.results[0];
+    return {
+      plan: { diasCobro: JSON.parse(p?.dias_cobro ?? 'null') as number[] | null, apartarMetas: Boolean(p?.apartar_metas), descartados: JSON.parse(p?.descartados ?? '[]') as string[] },
+      pagos: pagos.results, hechos: hechos.results,
+    };
+  }
+  async guardarPlan(p: Plan) {
+    await this.sql(`INSERT INTO plan (usuario_id, dias_cobro, apartar_metas, descartados) VALUES (?1, ?2, ?3, ?4)
+      ON CONFLICT DO UPDATE SET dias_cobro = excluded.dias_cobro, apartar_metas = excluded.apartar_metas, descartados = excluded.descartados`,
+      p.diasCobro && JSON.stringify(p.diasCobro), Number(p.apartarMetas), JSON.stringify(p.descartados)).run();
+  }
+  async crearPago(p: PagoFijo) {
+    await this.sql(`INSERT INTO pago (usuario_id, ${PAG}) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)`,
+      p.id, p.nombre, p.centimos, p.dia, p.categoria, p.cuenta, p.tarjeta, p.clave, p.creado).run();
+  }
+  async cambiarPago(p: PagoFijo) {
+    await this.sql('UPDATE pago SET nombre = ?3, centimos = ?4, dia = ?5, categoria = ?6, cuenta = ?7, tarjeta = ?8, clave = ?9 WHERE usuario_id = ?1 AND id = ?2',
+      p.id, p.nombre, p.centimos, p.dia, p.categoria, p.cuenta, p.tarjeta, p.clave).run();
+  }
+  async borrarPago(id: string) {
+    return (await this.cambios('DELETE FROM pago WHERE usuario_id = ?1 AND id = ?2', id)) > 0;
+  }
+  async marcarPago(h: Hecho) {
+    await this.sql(`INSERT OR IGNORE INTO pago_hecho (usuario_id, pago_id, mes)
+      SELECT ?1, id, ?3 FROM pago WHERE usuario_id = ?1 AND id = ?2`, h.pago, h.mes).run();
+  }
+  async desmarcarPago(h: Hecho) {
+    await this.sql('DELETE FROM pago_hecho WHERE usuario_id = ?1 AND pago_id = ?2 AND mes = ?3', h.pago, h.mes).run();
   }
 
   metas() {

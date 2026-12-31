@@ -6,17 +6,19 @@ import { ErrorPedido, enviar, type Pedir } from './cliente';
 import { DetalleMeta, Dialogo, FormMeta, FormMovimiento, type Ejecutar } from './Dialogos';
 import { DialogoInvitar, type Invitacion } from './Invitar';
 import { Jardin } from './Jardin';
+import { DetalleCuota, FormPago, FormPlan, Pagos, calculoDe, type VentanaPago } from './Pagos';
 import type { EstadoLocal, Local } from './sinConexion';
 import { fechaCorta, fechaHora, nombreMes } from './texto';
 
-type Vista = 'inicio' | 'clasificar' | 'movimientos';
-type Ventana = { tipo: 'movimiento'; id?: string; rapido?: boolean } | { tipo: 'meta'; id: string } | { tipo: 'editar-meta'; id?: string } | { tipo: 'progreso' } | { tipo: 'correo' } | { tipo: 'invitar' } | { tipo: 'cuenta'; id?: string; vez?: number } | null;
+type Vista = 'inicio' | 'clasificar' | 'movimientos' | 'pagos';
+type Ventana = { tipo: 'movimiento'; id?: string; rapido?: boolean } | { tipo: 'meta'; id: string } | { tipo: 'editar-meta'; id?: string } | { tipo: 'progreso' } | { tipo: 'correo' } | { tipo: 'invitar' } | VentanaPago | null;
 interface Aviso { texto: string; deshacer?: () => void; fiesta?: boolean }
 
 const VISTAS: [Vista, string, string][] = [
   ['inicio', 'Jardín', 'M12 21V11M12 14C12 8 8 6 3 6.500C3 12 7 14.500 12 14ZM12 11C12 5.500 16 3.500 21 4C21 9.500 17 12 12 11Z'],
   ['clasificar', 'Clasificar', 'M4 13V6.500A1.500 1.500 0 0 1 5.500 5H18.500A1.500 1.500 0 0 1 20 6.500V17.500A1.500 1.500 0 0 1 18.500 19H5.500A1.500 1.500 0 0 1 4 17.500V13H8.500L10 15.500H14L15.500 13H20'],
   ['movimientos', 'Movimientos', 'M7 4V20M7 20L3.500 16.500M7 20L10.500 16.500M17 20V4M17 4L13.500 7.500M17 4L20.500 7.500'],
+  ['pagos', 'Pagos', 'M5.500 5H18.500A1.500 1.500 0 0 1 20 6.500V18.500A1.500 1.500 0 0 1 18.500 20H5.500A1.500 1.500 0 0 1 4 18.500V6.500A1.500 1.500 0 0 1 5.500 5ZM4 10H20M8.500 3V7M15.500 3V7M9 15L11 17L15 13'],
 ];
 const vistaActual = (): Vista => VISTAS.find(([v]) => v === location.hash.slice(1))?.[0] ?? 'inicio';
 const nombreCategoria = (s: Sentido, c: string | null) => (c ? CATEGORIAS[s][c] ?? c : 'Por clasificar');
@@ -96,11 +98,13 @@ const Meses = ({ e, cambiar }: { e: Estado; cambiar: (m: string) => void }) => (
 
 function Resumen({ e }: { e: Estado }) {
   const { entra, sale, separado, porCategoria } = e.resumen;
+  const hoyPuede = e.fijos.plan.diasCobro && e.cuentas.length > 0 && e.mes === e.hoy.slice(0, 7) ? calculoDe(e) : null;
   const libre = entra - sale - separado, mayor = porCategoria[0]?.centimos ?? 1;
   return (
     <>
       <dl className="cifras">
-        <div className="principal"><dt>{libre < 0 ? 'Te pasaste por' : 'Te queda libre'}</dt><dd className={libre < 0 ? 'sale' : libre > 0 ? 'entra' : ''}>{dinero(Math.abs(libre))}</dd></div>
+        <div className="principal"><dt>{libre < 0 ? 'Te pasaste por' : 'Te queda libre'}</dt><dd className={libre < 0 ? 'sale' : libre > 0 ? 'entra' : ''}>{dinero(Math.abs(libre))}</dd>
+          {hoyPuede && <dd><a className="enlace" href="#pagos">{hoyPuede.libre < 0 ? 'No alcanza para tus pagos' : `Puedes gastar ${dinero(hoyPuede.porDia)} ${hoyPuede.dias === 1 ? 'hoy' : 'por día'}`}</a></dd>}</div>
         <div><dt>Entró</dt><dd>{dinero(entra)}</dd></div>
         <div><dt>Salió</dt><dd>{dinero(sale)}</dd></div>
         <div><dt>{separado < 0 ? 'Retirado de metas' : 'Para tus metas'}</dt><dd>{dinero(Math.abs(separado))}</dd></div>
@@ -222,6 +226,9 @@ export function App({ pedir, olvidar, reiniciar, traerCorreos, salir }: { /** Bo
   const id = ventana && 'id' in ventana ? ventana.id : undefined;
   const cuenta = e.cuentas.find((c) => c.id === id);
   const meta = e.metas.find((m) => m.id === id);
+  const pago = e.fijos.pagos.find((p) => p.id === id);
+  const x = ventana?.tipo === 'cuota' ? calculoDe(e) : null;
+  const cuota = x && [...x.antes, ...x.despues, ...x.pagadas].find((c) => ventana?.tipo === 'cuota' && c.pago.id === ventana.id && c.mes === ventana.mes);
   const porEnviar = e.local?.porEnviar ?? [];
   const movimiento = [...e.movimientos, ...e.pendientes, ...porEnviar.map((p) => p.movimiento)].find((m) => m.id === id);
   const n = e.nivel, faltan = new Set([...e.pendientes, ...e.dudosos.map((d) => d.nuevo)].map((m) => m.id)).size;
@@ -257,6 +264,7 @@ export function App({ pedir, olvidar, reiniciar, traerCorreos, salir }: { /** Bo
         {vista === 'movimientos' && <div className="ancho angosto"><Meses e={e} cambiar={setMes} />
           {e.movimientos.length === 0 ? <p>No hay movimientos en este mes.</p> : <ul className="lista">{e.movimientos.map((m) => <Fila key={m.id} m={m} local={e.local} cuentas={e.cuentas} hoy={e.hoy} abrir={() => setVentana({ tipo: 'movimiento', id: m.id })} />)}</ul>}
         </div>}
+        {vista === 'pagos' && <Pagos e={e} abrir={setVentana} ejecutar={ejecutar} />}
         <p className="ancho pie">{reiniciar
           ? <>Datos de ejemplo, guardados solo en este navegador. <button className="enlace" onClick={() => { reiniciar(); setMes(undefined); void cargar(); setAviso({ texto: 'Datos de ejemplo restaurados' }); }}>Empezar de nuevo</button></>
           : <>Hola, {e.usuario.nombre}. {invitacion?.organiza && <button className="enlace" onClick={() => setVentana({ tipo: 'invitar' })}>Invitar amigos</button>} <a className="enlace" href="/privacidad">Privacidad</a></>}</p>
@@ -266,6 +274,9 @@ export function App({ pedir, olvidar, reiniciar, traerCorreos, salir }: { /** Bo
       {ventana?.tipo === 'meta' && meta && <DetalleMeta meta={meta} hoy={e.hoy} ejecutar={ejecutar} cerrar={cerrar} editar={() => setVentana({ tipo: 'editar-meta', id: meta.id })} />}
       {ventana?.tipo === 'editar-meta' && <FormMeta key={id ?? 'nueva'} actual={meta} ejecutar={ejecutar} cerrar={cerrar} />}
       {ventana?.tipo === 'cuenta' && (!id || cuenta) && <FormCuenta key={id ?? `nueva-${ventana.vez ?? 0}`} actual={cuenta} cuentas={e.cuentas} ejecutar={ejecutar} cerrar={cerrar} otra={() => setVentana({ tipo: 'cuenta', vez: (ventana.vez ?? 0) + 1 })} />}
+      {ventana?.tipo === 'plan' && <FormPlan plan={e.fijos.plan} ahorrado={e.metas.reduce((s, m) => s + m.ahorrado, 0)} ejecutar={ejecutar} cerrar={cerrar} />}
+      {ventana?.tipo === 'pago' && (!id || pago) && <FormPago key={id ?? 'nuevo'} actual={pago} propuesta={ventana.propuesta} cuentas={e.cuentas} hoy={e.hoy} ejecutar={ejecutar} cerrar={cerrar} />}
+      {cuota && <DetalleCuota c={cuota} hoy={e.hoy} movimientos={e.movimientos} ejecutar={ejecutar} cerrar={cerrar} editar={() => setVentana({ tipo: 'pago', id: cuota.pago.id })} />}
       {ventana?.tipo === 'correo' && <DialogoCorreo cerrar={() => { cerrar(); void cargar(); }} probar={probarCorreos} />}
       {ventana?.tipo === 'invitar' && invitacion && <DialogoInvitar inicial={invitacion} cambiar={setInvitacion} cerrar={cerrar} />}
       {ventana?.tipo === 'progreso' && <Dialogo titulo={`Nivel ${n.nivel}`} cerrar={cerrar}>

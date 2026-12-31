@@ -16,6 +16,7 @@ Finanzas personales en soles. Tus gastos llegan desde los avisos del banco, los 
 - **Por clasificar:** anota solo el monto y decide la categoría después. Recuerda cada comercio para la próxima vez.
 - **Desde el correo:** lee los avisos de Yape, BCP y BBVA y anota los movimientos por ti.
 - **Mis cuentas:** agrega tus bancos, billeteras, efectivo y tarjetas de crédito con su saldo de hoy. Cada movimiento lo actualiza, y ves cuánto tienes y cuánto debes.
+- **Pagos:** agrega lo que pagas cada mes y cuándo cobras. Brotea descuenta lo que falta y te dice cuánto puedes gastar por día. Reconoce los pagos cuando llegan y sugiere los que se repiten.
 - **Metas:** cada una crece según lo ahorrado y calcula cuándo llegas a tu ritmo.
 - **Sin internet:** se instala desde el navegador, abre con tus últimos datos y guarda lo que anotes hasta que vuelva la conexión.
 - **Niveles:** la experiencia ganada no se pierde, aunque retires dinero de una meta.

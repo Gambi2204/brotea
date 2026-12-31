@@ -38,7 +38,8 @@ export function mezclar(e: Estado, porEnviar: PorEnviar[]): Estado {
 /** Envuelve la API para que Brotea abra y anote sin internet, y envíe lo anotado al volver. */
 export function crearConCopia(red: Pedir, disco: Almacenaje, hoy = hoyEnLima) {
   const leer = <T>(k: string): T | null => { try { return JSON.parse(disco.getItem(k) ?? 'null'); } catch { return null; } };
-  const copia = () => leer<{ guardado: string; estado: Estado }>(COPIA);
+  // Una copia de una versión anterior, sin los pagos fijos, no sirve.
+  const copia = () => { const c = leer<{ guardado: string; estado: Estado }>(COPIA); return c?.estado.fijos ? c : null; };
   const cola = () => leer<EnCola[]>(COLA) ?? [];
   const guardarCola = (c: EnCola[]) => (c.length ? disco.setItem(COLA, JSON.stringify(c)) : disco.removeItem(COLA));
   const cambiar = (id: string, f: (x: EnCola) => EnCola | null) => guardarCola(cola().flatMap((x) => (x.id === id ? f(x) ?? [] : x)));

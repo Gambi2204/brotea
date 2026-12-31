@@ -1,13 +1,14 @@
 import {
   claveDe, hoyEnLima, moverMes, sumarDias, type Aporte, type Cuenta, type Logro, type Meta, type Movimiento, type Planta, type Sentido, type TipoCuenta,
 } from '../compartido/dominio';
+import type { PagoFijo } from '../compartido/pagos';
 import { crearApi } from '../servidor/api';
 import { AlmacenMemoria, datosVacios, type Datos } from '../servidor/almacenMemoria';
 import { importar } from '../servidor/importar';
 import { TITULAR, avisosDeEjemplo } from './avisosEjemplo';
 import type { Pedir } from './cliente';
 
-const LLAVE = 'brotea-demo-3';
+const LLAVE = 'brotea-demo-4';
 
 const CUENTA: Record<string, string> = { BCP: 'cta-bcp', Yape: 'cta-bcp', BBVA: 'cta-credito', Interbank: 'cta-interbank' };
 
@@ -16,7 +17,7 @@ function ejemplo(hoy: string): Datos {
   const cuenta = (id: string, banco: string, nombre: string, tipo: TipoCuenta, soles: number, mas: Partial<Cuenta> = {}) => d.cuentas.push({
     id, banco, nombre, tipo, saldo: Math.round(soles * 100), linea: null, terminaciones: [], yape: false, desde: new Date().toISOString(), creado: `2026-01-01T00:00:0${d.cuentas.length}Z`, ...mas,
   });
-  cuenta('cta-bcp', 'BCP', 'BCP', 'debito', 742.3, { yape: true });
+  cuenta('cta-bcp', 'BCP', 'BCP', 'debito', 1142.3, { yape: true });
   cuenta('cta-interbank', 'Interbank', 'Interbank', 'debito', 318.6);
   cuenta('cta-credito', 'BBVA', 'BBVA crédito', 'credito', -486.2, { linea: 200_000 });
   cuenta('cta-efectivo', '', 'Efectivo', 'efectivo', 65);
@@ -31,14 +32,15 @@ function ejemplo(hoy: string): Datos {
   const mes = hoy.slice(0, 7);
   for (let i = 5; i >= 0; i--) {
     const m = moverMes(mes, -i);
-    mov(`${m}-01`, 'entra', 2400, 'Sueldo', 'sueldo', 'BCP');
+    mov(`${m}-01`, 'entra', 1200, 'Sueldo', 'sueldo', 'BCP');
+    mov(`${m}-15`, 'entra', 1200, 'Sueldo', 'sueldo', 'BCP');
     mov(`${m}-01`, 'sale', 650, 'Alquiler', 'casa', 'BCP');
     mov(`${m}-03`, 'sale', 89.9 + i, 'Luz del Sur', 'servicios', 'BCP');
     mov(`${m}-04`, 'sale', 44.9, 'Spotify', 'suscripciones', 'Interbank');
     mov(`${m}-06`, 'sale', 128.4 - i * 3, 'Plaza Vea', 'comida', 'BBVA');
     mov(`${m}-09`, 'sale', 60, 'Mamá', 'familia', 'Yape');
     mov(`${m}-12`, 'entra', 350 + i * 20, 'Página web', 'proyectos', 'Yape');
-    mov(`${m}-15`, 'sale', 74.5, 'Cine y canchita', 'salidas', 'Interbank');
+    mov(`${m}-15`, 'sale', 74.5 + i * 12, 'Cine y canchita', 'salidas', 'Interbank');
     mov(`${m}-19`, 'sale', 96.2 + i * 4, 'Plaza Vea', 'comida', 'BBVA');
   }
   mov(hoy, 'sale', 8.5, 'Tambo 1045', null, 'Yape');
@@ -46,6 +48,15 @@ function ejemplo(hoy: string): Datos {
   mov(sumarDias(hoy, -2), 'sale', 12, 'Tambo 233', null, 'Yape');
   mov(sumarDias(hoy, -2), 'sale', 300, 'A mi cuenta de ahorros', null, 'BCP');
   mov(sumarDias(hoy, -3), 'entra', 45, 'Jorge P.', null, 'Yape');
+
+  d.plan = { diasCobro: [15, 31], apartarMetas: false, descartados: [] };
+  const pago = (nombre: string, soles: number | null, dia: number, mas: Partial<PagoFijo>) => d.pagos.push({
+    id: id(), nombre, centimos: soles && Math.round(soles * 100), dia, categoria: null, cuenta: 'cta-bcp', tarjeta: null, clave: claveDe(nombre), creado: `${moverMes(mes, -3)}-01T12:00:00Z`, ...mas,
+  });
+  pago('Alquiler', 650, 1, { categoria: 'casa' });
+  pago('Luz del Sur', 90, 3, { categoria: 'servicios' });
+  pago('Internet', 79.9, Number(sumarDias(hoy, 6).slice(8)), { categoria: 'servicios', creado: `${hoy}T12:00:00Z` });
+  pago('Pago de BBVA crédito', 150, Number(sumarDias(hoy, 11).slice(8)), { tarjeta: 'cta-credito', clave: '', creado: `${hoy}T12:00:00Z` });
 
   const meta = (nombre: string, objetivo: number, planta: Planta, limite: string | null, aportes: [number, number][]) => {
     const m: Meta = { id: id(), nombre, objetivo: objetivo * 100, planta, limite, creado: `${sumarDias(hoy, -270)}T12:00:${10 + d.metas.length}Z` };

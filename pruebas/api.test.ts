@@ -59,6 +59,49 @@ describe.each([['D1', nuevoD1], ['memoria', async () => new AlmacenMemoria()]] a
     expect((await pedir('POST', '/movimientos', gasto({ id: 'hola' }))).estado).toBe(400);
   });
 
+  const pago = (x = {}) => ({ nombre: 'Internet', centimos: 8000, dia: 5, categoria: 'servicios', cuenta: null, tarjeta: null, ...x });
+  it('guarda el plan, crea, edita y borra pagos fijos', async () => {
+    expect((await estado()).fijos).toEqual({ plan: { diasCobro: null, apartarMetas: false, descartados: [] }, pagos: [], pagados: [], sugerencias: [] });
+    await pedir('PUT', '/plan', { diasCobro: [31, 15], apartarMetas: true });
+    await pedir('POST', '/plan/descartar', { clave: 'mama' });
+    await pedir('PUT', '/plan', { diasCobro: [], apartarMetas: false });
+    expect((await estado()).fijos.plan).toEqual({ diasCobro: [], apartarMetas: false, descartados: ['mama'] });
+    const { id } = (await pedir('POST', '/pagos', pago())).datos.pago;
+    await pedir('PUT', `/pagos/${id}`, pago({ nombre: 'Fibra', dia: 9 }));
+    expect((await estado()).fijos.pagos).toMatchObject([{ id, nombre: 'Fibra', dia: 9, clave: 'fibra' }]);
+    await pedir('POST', `/pagos/${id}/hecho`, { mes: '2026-12' });
+    await pedir('POST', `/pagos/${id}/hecho`, { mes: '2026-12' });
+    expect((await estado()).fijos.pagados).toMatchObject([{ pago: id, mes: '2026-12', marcado: true, fecha: null }]);
+    await pedir('DELETE', `/pagos/${id}/hecho/2026-12`);
+    expect((await estado()).fijos.pagados).toEqual([]);
+    await pedir('POST', `/pagos/${id}/hecho`, { mes: '2026-12' });
+    expect((await pedir('DELETE', `/pagos/${id}`)).estado).toBe(200);
+    expect((await pedir('DELETE', `/pagos/${id}`)).estado).toBe(404);
+  });
+  it('rechaza pagos fijos incompletos o con cuentas que no van', async () => {
+    const bcp = (await pedir('POST', '/cuentas', { nombre: 'BCP', banco: 'BCP', tipo: 'debito', monto: 0, linea: null, terminaciones: [], yape: false })).datos.cuenta.id;
+    for (const x of [{ centimos: null }, { dia: 32 }, { nombre: ' ' }, { categoria: 'propia' }, { cuenta: 'otra' }, { tarjeta: bcp }])
+      expect((await pedir('POST', '/pagos', pago(x))).estado, JSON.stringify(x)).toBe(400);
+    expect((await pedir('PUT', '/plan', { diasCobro: [0], apartarMetas: false })).estado).toBe(400);
+  });
+  it('al decir qué movimiento era, aprende a reconocerlo aunque se llame distinto', async () => {
+    const { id } = (await pedir('POST', '/pagos', pago({ nombre: 'Alquiler', dia: 29 }))).datos.pago;
+    const m = (await pedir('POST', '/movimientos', gasto({ detalle: 'Rosa Q.', centimos: 8000 }))).datos.movimiento.id;
+    expect((await estado()).fijos.pagados).toEqual([]);
+    await pedir('POST', `/pagos/${id}/hecho`, { mes: '2026-12', movimiento: m });
+    await pedir('PUT', `/pagos/${id}`, pago({ nombre: 'Depa', dia: 29 }));
+    expect((await estado()).fijos.pagos[0]!.clave).toBe('rosa q');
+    await pedir('DELETE', `/pagos/${id}/hecho/2026-12`);
+    expect((await estado()).fijos.pagados).toMatchObject([{ fecha: HOY, centimos: 8000, marcado: false }]);
+  });
+  it('al borrar una cuenta, su pago de tarjeta se va y los demás se quedan sin cuenta', async () => {
+    const t = (await pedir('POST', '/cuentas', { nombre: 'Visa', banco: 'BBVA', tipo: 'credito', monto: 100, linea: null, terminaciones: [], yape: false })).datos.cuenta.id;
+    await pedir('POST', '/pagos', pago({ tarjeta: t, centimos: null, categoria: null }));
+    await pedir('POST', '/pagos', pago({ cuenta: t }));
+    expect((await pedir('DELETE', `/cuentas/${t}`)).estado).toBe(200);
+    expect((await estado()).fijos.pagos).toMatchObject([{ nombre: 'Internet', cuenta: null, tarjeta: null }]);
+  });
+
   const cuenta = (x = {}) => ({ nombre: 'BCP', banco: 'bcp', tipo: 'debito', monto: 15000, linea: null, terminaciones: [], yape: false, ...x });
   const crear = async (x = {}) => (await pedir('POST', '/cuentas', cuenta(x))).datos.cuenta.id as string;
   const saldos = async () => Object.fromEntries((await estado()).cuentas.map((c) => [c.nombre, c.actual]));
@@ -304,4 +347,15 @@ it('con el id de otra persona no se ve ni se cambia su movimiento', async () => 
   const r = await luis('POST', '/movimientos', gasto({ id, centimos: 1 }));
   expect([r.estado, r.datos.movimiento]).toEqual([409, undefined]);
   expect((await ana('GET', '/estado')).datos.movimientos[0].centimos).toBe(1500);
+});
+
+it('nadie ve, cambia ni marca los pagos fijos de otra persona', async () => {
+  const ana = cliente(await nuevoD1()), luis = cliente(await nuevoD1());
+  const p = { nombre: 'Luz', centimos: 100, dia: 5, categoria: null, cuenta: null, tarjeta: null };
+  const { id } = (await ana('POST', '/pagos', p)).datos.pago;
+  expect((await luis('PUT', `/pagos/${id}`, p)).estado).toBe(404);
+  expect((await luis('DELETE', `/pagos/${id}`)).estado).toBe(404);
+  expect((await luis('POST', `/pagos/${id}/hecho`, { mes: '2026-12' })).estado).toBe(404);
+  expect((await luis('GET', '/estado')).datos.fijos.pagos).toEqual([]);
+  expect((await ana('GET', '/estado')).datos.fijos.pagos).toHaveLength(1);
 });
