@@ -5,7 +5,8 @@ export interface Almacen {
   movimientosDelMes(mes: string): Promise<Movimiento[]>;
   pendientes(): Promise<Movimiento[]>;
   movimiento(id: string): Promise<Movimiento | null>;
-  crearMovimiento(m: Movimiento): Promise<void>;
+  /** false si ya existe uno con ese id. */
+  crearMovimiento(m: Movimiento): Promise<boolean>;
   cambiarMovimiento(m: Movimiento): Promise<void>;
   borrarMovimiento(id: string): Promise<boolean>;
   /** Clasifica los pendientes de ese comercio y dice cuántos fueron. */

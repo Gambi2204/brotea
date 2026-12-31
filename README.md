@@ -17,6 +17,7 @@ Finanzas personales en soles. Tus gastos llegan desde los avisos del banco, los 
 - **Desde el correo:** lee los avisos de Yape, BCP y BBVA y anota los movimientos por ti.
 - **Mis cuentas:** agrega tus bancos, billeteras, efectivo y tarjetas de crédito con su saldo de hoy. Cada movimiento lo actualiza, y ves cuánto tienes y cuánto debes.
 - **Metas:** cada una crece según lo ahorrado y calcula cuándo llegas a tu ritmo.
+- **Sin internet:** se instala desde el navegador, abre con tus últimos datos y guarda lo que anotes hasta que vuelva la conexión.
 - **Niveles:** la experiencia ganada no se pierde, aunque retires dinero de una meta.
 - **Entre mis cuentas:** pasar dinero de un banco a otro no cuenta como gasto ni ingreso.
 

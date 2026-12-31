@@ -65,6 +65,7 @@ nav em { font-style: normal; font-size: 13px; background: var(--cantuta); color:
 .mov { width: 100%; display: flex; justify-content: space-between; gap: 14px; padding: 11px 0; text-align: start } .mov span { display: grid } .mov span:last-child { text-align: end; flex: none } .mov b { overflow-wrap: anywhere } .mov small { font-size: 14px; color: var(--suave) } .mov small i { font-style: normal } .mov small .falta { font-weight: 600 }
 .mov:hover b { text-decoration: underline; text-underline-offset: 3px }
 .pie { color: var(--suave); font-size: 14px; padding-block: 28px 48px; margin-bottom: 0 } .pie .enlace { font-size: 14px }
+.conexion { background: var(--campo); border-radius: 14px; padding-block: 10px; margin-block: 0 14px; font-weight: 600 } .conexion .enlace { padding: 0 }
 .nuevo { background: var(--oro); color: #2b1f00; border-radius: 12px; padding: 9px 18px 9px 12px; font-weight: 700; display: flex; gap: 8px; align-items: center }
 
 .titulo { display: flex; justify-content: space-between; align-items: center; gap: 12px } .titulo h2 { margin: 0 }

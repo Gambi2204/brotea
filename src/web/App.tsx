@@ -6,10 +6,11 @@ import { ErrorPedido, enviar, type Pedir } from './cliente';
 import { DetalleMeta, Dialogo, FormMeta, FormMovimiento, type Ejecutar } from './Dialogos';
 import { DialogoInvitar, type Invitacion } from './Invitar';
 import { Jardin } from './Jardin';
-import { fechaCorta, nombreMes } from './texto';
+import type { EstadoLocal, Local } from './sinConexion';
+import { fechaCorta, fechaHora, nombreMes } from './texto';
 
 type Vista = 'inicio' | 'clasificar' | 'movimientos';
-type Ventana = { tipo: 'movimiento'; id?: string } | { tipo: 'meta'; id: string } | { tipo: 'editar-meta'; id?: string } | { tipo: 'progreso' } | { tipo: 'correo' } | { tipo: 'invitar' } | { tipo: 'cuenta'; id?: string; vez?: number } | null;
+type Ventana = { tipo: 'movimiento'; id?: string; rapido?: boolean } | { tipo: 'meta'; id: string } | { tipo: 'editar-meta'; id?: string } | { tipo: 'progreso' } | { tipo: 'correo' } | { tipo: 'invitar' } | { tipo: 'cuenta'; id?: string; vez?: number } | null;
 interface Aviso { texto: string; deshacer?: () => void; fiesta?: boolean }
 
 const VISTAS: [Vista, string, string][] = [
@@ -21,11 +22,12 @@ const vistaActual = (): Vista => VISTAS.find(([v]) => v === location.hash.slice(
 const nombreCategoria = (s: Sentido, c: string | null) => (c ? CATEGORIAS[s][c] ?? c : 'Por clasificar');
 const tituloDe = (m: Movimiento) => m.detalle || (m.sentido === 'sale' ? 'Gasto sin detalle' : 'Ingreso sin detalle');
 
-function Fila({ m, hoy, abrir, cuentas }: { cuentas: CuentaPropia[]; m: Movimiento; hoy: string; abrir: () => void }) {
+function Fila({ m, hoy, abrir, cuentas, local }: { local?: Local; cuentas: CuentaPropia[]; m: Movimiento; hoy: string; abrir: () => void }) {
+  const espera = local?.porEnviar.find((p) => p.movimiento.id === m.id);
   const de = cuentas.find((c) => c.id === m.cuenta)?.nombre, a = cuentas.find((c) => c.id === m.destino)?.nombre;
   return (
     <li><button className="mov" onClick={abrir}>
-      <span><b>{tituloDe(m)}</b><small><i className={m.categoria ? '' : 'falta'}>{nombreCategoria(m.sentido, m.categoria)}</i>{de && `, ${de}`}{a && ` a ${a}`}</small></span>
+      <span><b>{tituloDe(m)}</b><small><i className={m.categoria ? '' : 'falta'}>{nombreCategoria(m.sentido, m.categoria)}</i>{de && `, ${de}`}{a && ` a ${a}`}{espera && <>, <i className={espera.error ? 'falta' : ''}>{espera.error ? 'no se pudo sincronizar' : 'por sincronizar'}</i></>}</small></span>
       <span><b className={m.sentido === 'entra' ? 'mas-plata' : ''}>{m.sentido === 'entra' ? '+' : '-'}{dinero(m.centimos)}</b><small>{fechaCorta(m.fecha, hoy)}</small></span>
     </button></li>
   );
@@ -113,32 +115,61 @@ function Resumen({ e }: { e: Estado }) {
   );
 }
 
-export function App({ pedir, reiniciar, traerCorreos, salir }: { traerCorreos?: () => Promise<{ resultado: string }[] | unknown>; pedir: Pedir; reiniciar?: () => void; salir?: () => void }) {
-  const [e, setE] = useState<Estado | null>(null);
+function SinConexion({ local, abrir }: { local: Local; abrir: (id: string) => void }) {
+  const n = local.porEnviar.length, malo = local.porEnviar.find((p) => p.error);
+  if (!local.desde && !n) return null;
+  return (
+    <p className="ancho conexion" role="status">
+      {local.desde && <>Sin conexión. Última actualización: {fechaHora(local.desde)} </>}
+      {n > 0 && <>{n === 1 ? '1 movimiento' : `${n} movimientos`} por sincronizar. </>}
+      {malo && <button className="enlace" onClick={() => abrir(malo.movimiento.id)}>Revisar el que falló</button>}
+    </p>
+  );
+}
+
+export function App({ pedir, olvidar, reiniciar, traerCorreos, salir }: { /** Borra lo guardado en el dispositivo para usarlo sin internet. */ olvidar?: () => void; traerCorreos?: () => Promise<{ resultado: string }[] | unknown>; pedir: Pedir; reiniciar?: () => void; salir?: () => void }) {
+  const [e, setE] = useState<EstadoLocal | null>(null);
   const [mes, setMes] = useState<string>();
   const [fallo, setFallo] = useState('');
   const [vista, setVista] = useState(vistaActual);
-  const [ventana, setVentana] = useState<Ventana>(null);
+  const [ventana, setVentana] = useState<Ventana>(() => (!reiniciar && new URLSearchParams(location.search).has('anotar') ? { tipo: 'movimiento', rapido: true } : null));
   const [aviso, setAviso] = useState<Aviso | null>(null);
   const [invitacion, setInvitacion] = useState<Invitacion | null>(null);
-  const turno = useRef(0);
+  const turno = useRef(0), visto = useRef<EstadoLocal>(null), enviados = useRef(0);
   // La demostración corre sin servidor: ahí no hay a quién invitar.
   useEffect(() => {
+    if (location.search.includes('anotar=')) history.replaceState(null, '', location.pathname + location.hash);
     if (!reiniciar) fetch('/auth/invitacion').then((r) => (r.ok ? r.json() : null)).then((i) => setInvitacion(i as Invitacion | null), () => {});
   }, []);
 
   const cargar = useCallback(async () => {
     const mio = ++turno.current;
     try {
-      const nuevo = await enviar<Estado>(pedir, 'GET', `/estado${mes ? `?mes=${mes}` : ''}`);
-      if (mio === turno.current) { setE(nuevo); setFallo(''); }
+      const nuevo = await enviar<EstadoLocal>(pedir, 'GET', `/estado${mes ? `?mes=${mes}` : ''}`);
+      enviados.current += nuevo.local?.enviados ?? 0; // aunque esta respuesta ya no sirva, eso sí pasó
+      if (mio !== turno.current) return;
+      setE(visto.current = nuevo); setFallo('');
+      const n = enviados.current;
+      enviados.current = 0;
+      if (n) setAviso({ texto: n === 1 ? '1 movimiento sincronizado' : `${n} movimientos sincronizados` });
     } catch (x) {
       if (mio !== turno.current) return;
       if (x instanceof ErrorPedido && x.estado === 401) salir?.();
+      else if (visto.current && mes && mes !== visto.current.mes) { setMes(visto.current.mes); setAviso({ texto: (x as Error).message }); }
       else setFallo((x as Error).message);
     }
   }, [pedir, mes]);
   useEffect(() => { void cargar(); }, [cargar]);
+  // Al volver a la app o a la señal: trae lo nuevo y envía lo que quedó en el dispositivo.
+  const enEspera = Boolean(e?.local && (e.local.desde || e.local.porEnviar.some((p) => !p.error)));
+  useEffect(() => {
+    if (reiniciar) return;
+    const f = () => { if (document.visibilityState === 'visible') void cargar(); };
+    addEventListener('online', f);
+    document.addEventListener('visibilitychange', f);
+    const t = enEspera ? setInterval(f, 30_000) : undefined;
+    return () => { removeEventListener('online', f); document.removeEventListener('visibilitychange', f); clearInterval(t); };
+  }, [cargar, enEspera]);
   useEffect(() => {
     const f = () => { setVista(vistaActual()); scrollTo({ top: 0 }); };
     addEventListener('hashchange', f);
@@ -152,7 +183,12 @@ export function App({ pedir, reiniciar, traerCorreos, salir }: { traerCorreos?: 
 
   const mandar = async (metodo: string, ruta: string, cuerpo: unknown, alTerminar: (r: { logros?: Logro[]; otros?: number }) => Aviso): Promise<boolean> => {
     try {
-      const r = await enviar<{ logros?: Logro[]; otros?: number }>(pedir, metodo, ruta, cuerpo);
+      const r = await enviar<{ logros?: Logro[]; otros?: number; local?: boolean }>(pedir, metodo, ruta, cuerpo);
+      if (r.local) {
+        setAviso({ texto: 'Guardado en este dispositivo. Se sincroniza al volver la conexión.' });
+        void cargar();
+        return true;
+      }
       const base = alTerminar(r), ultimo = r.logros?.at(-1);
       setAviso(ultimo ? { ...base, texto: `${ultimo.texto}. +${r.logros!.reduce((s, l) => s + l.xp, 0)} de experiencia`, fiesta: true } : base);
       await cargar();
@@ -186,7 +222,8 @@ export function App({ pedir, reiniciar, traerCorreos, salir }: { traerCorreos?: 
   const id = ventana && 'id' in ventana ? ventana.id : undefined;
   const cuenta = e.cuentas.find((c) => c.id === id);
   const meta = e.metas.find((m) => m.id === id);
-  const movimiento = [...e.movimientos, ...e.pendientes].find((m) => m.id === id);
+  const porEnviar = e.local?.porEnviar ?? [];
+  const movimiento = [...e.movimientos, ...e.pendientes, ...porEnviar.map((p) => p.movimiento)].find((m) => m.id === id);
   const n = e.nivel, faltan = new Set([...e.pendientes, ...e.dudosos.map((d) => d.nuevo)].map((m) => m.id)).size;
 
   return (
@@ -201,6 +238,7 @@ export function App({ pedir, reiniciar, traerCorreos, salir }: { traerCorreos?: 
       </div></header>
 
       <main>
+        {e.local && <SinConexion local={e.local} abrir={(x) => setVentana({ tipo: 'movimiento', id: x })} />}
         {fallo && <p role="alert" className="ancho error">{fallo} <button className="enlace" onClick={cargar}>Reintentar</button></p>}
         {vista === 'inicio' && <>
           <Jardin metas={e.metas} abrir={(x) => setVentana({ tipo: 'meta', id: x })} sembrar={() => setVentana({ tipo: 'editar-meta' })} />
@@ -210,21 +248,21 @@ export function App({ pedir, reiniciar, traerCorreos, salir }: { traerCorreos?: 
               {faltan > 0 && <a className="llamado" href="#clasificar"><span><b>{faltan === 1 ? '1 movimiento' : `${faltan} movimientos`} por revisar</b>Un toque y listo</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5L16 12L9 19" /></svg></a>}
               <Cuentas cuentas={e.cuentas} sinCuenta={e.sinCuenta} ejecutar={ejecutar} abrir={(x) => setVentana({ tipo: 'cuenta', id: x })} />
               <div className="titulo"><h2>Últimos movimientos</h2><button className="enlace" onClick={() => setVentana({ tipo: 'correo' })}>{reiniciar ? 'Traer del correo' : 'Conectar avisos'}</button></div>
-              {e.movimientos.length === 0 ? <p>Todavía no hay movimientos en este mes.</p> : <ul className="lista">{e.movimientos.slice(0, 7).map((m) => <Fila key={m.id} m={m} cuentas={e.cuentas} hoy={e.hoy} abrir={() => setVentana({ tipo: 'movimiento', id: m.id })} />)}</ul>}
+              {e.movimientos.length === 0 ? <p>Todavía no hay movimientos en este mes.</p> : <ul className="lista">{e.movimientos.slice(0, 7).map((m) => <Fila key={m.id} m={m} local={e.local} cuentas={e.cuentas} hoy={e.hoy} abrir={() => setVentana({ tipo: 'movimiento', id: m.id })} />)}</ul>}
               {e.movimientos.length > 7 && <a className="enlace" href="#movimientos">Ver los {e.movimientos.length} del mes</a>}
             </div>
           </div>
         </>}
         {vista === 'clasificar' && <div className="ancho angosto"><Clasificar e={e} resolver={resolver} traer={() => setVentana({ tipo: 'correo' })} ejecutar={clasificar} abrir={(x) => setVentana({ tipo: 'movimiento', id: x })} /></div>}
         {vista === 'movimientos' && <div className="ancho angosto"><Meses e={e} cambiar={setMes} />
-          {e.movimientos.length === 0 ? <p>No hay movimientos en este mes.</p> : <ul className="lista">{e.movimientos.map((m) => <Fila key={m.id} m={m} cuentas={e.cuentas} hoy={e.hoy} abrir={() => setVentana({ tipo: 'movimiento', id: m.id })} />)}</ul>}
+          {e.movimientos.length === 0 ? <p>No hay movimientos en este mes.</p> : <ul className="lista">{e.movimientos.map((m) => <Fila key={m.id} m={m} local={e.local} cuentas={e.cuentas} hoy={e.hoy} abrir={() => setVentana({ tipo: 'movimiento', id: m.id })} />)}</ul>}
         </div>}
         <p className="ancho pie">{reiniciar
           ? <>Datos de ejemplo, guardados solo en este navegador. <button className="enlace" onClick={() => { reiniciar(); setMes(undefined); void cargar(); setAviso({ texto: 'Datos de ejemplo restaurados' }); }}>Empezar de nuevo</button></>
           : <>Hola, {e.usuario.nombre}. {invitacion?.organiza && <button className="enlace" onClick={() => setVentana({ tipo: 'invitar' })}>Invitar amigos</button>} <a className="enlace" href="/privacidad">Privacidad</a></>}</p>
       </main>
 
-      {ventana?.tipo === 'movimiento' && (!id || movimiento) && <FormMovimiento actual={movimiento} cuentas={e.cuentas} hoy={e.hoy} ejecutar={ejecutar} cerrar={cerrar} borrar={borrarMovimiento} />}
+      {ventana?.tipo === 'movimiento' && (!id || movimiento) && <FormMovimiento actual={movimiento} rapido={ventana.rapido} problema={porEnviar.find((p) => p.movimiento.id === id)?.error} cuentas={e.cuentas} hoy={e.hoy} ejecutar={ejecutar} cerrar={cerrar} borrar={borrarMovimiento} />}
       {ventana?.tipo === 'meta' && meta && <DetalleMeta meta={meta} hoy={e.hoy} ejecutar={ejecutar} cerrar={cerrar} editar={() => setVentana({ tipo: 'editar-meta', id: meta.id })} />}
       {ventana?.tipo === 'editar-meta' && <FormMeta key={id ?? 'nueva'} actual={meta} ejecutar={ejecutar} cerrar={cerrar} />}
       {ventana?.tipo === 'cuenta' && (!id || cuenta) && <FormCuenta key={id ?? `nueva-${ventana.vez ?? 0}`} actual={cuenta} cuentas={e.cuentas} ejecutar={ejecutar} cerrar={cerrar} otra={() => setVentana({ tipo: 'cuenta', vez: (ventana.vez ?? 0) + 1 })} />}
@@ -234,7 +272,7 @@ export function App({ pedir, reiniciar, traerCorreos, salir }: { traerCorreos?: 
         <div className="barra"><i style={{ width: `${((n.xp - n.desde) / (n.hasta - n.desde)) * 100}%` }} /></div>
         <p>Te faltan {n.hasta - n.xp} de experiencia para el nivel {n.nivel + 1}. Lo que ganas no se pierde, aunque retires dinero de una meta.</p>
         <ul className="historial">{e.logros.map((l) => <li key={l.clave}><span>{l.texto}</span><b>+{l.xp}</b></li>)}</ul>
-        {!reiniciar && <Cuenta salir={salir} />}
+        {!reiniciar && <Cuenta porEnviar={porEnviar.length} salir={() => { olvidar?.(); salir?.(); }} />}
         {reiniciar && salir && <footer><button className="boton claro" onClick={salir}>Salir de la demostración</button></footer>}
       </Dialogo>}
       <div className="aviso" role="status">{aviso && <p className={aviso.fiesta ? 'fiesta' : ''}>{aviso.texto}{aviso.deshacer && <button onClick={() => { aviso.deshacer!(); }}>Deshacer</button>}</p>}</div>
@@ -242,18 +280,20 @@ export function App({ pedir, reiniciar, traerCorreos, salir }: { traerCorreos?: 
   );
 }
 
-function Cuenta({ salir }: { salir?: () => void }) {
-  const [seguro, setSeguro] = useState(false), [error, setError] = useState('');
+function Cuenta({ porEnviar, salir }: { porEnviar: number; salir: () => void }) {
+  const [seguro, setSeguro] = useState(false), [perder, setPerder] = useState(false), [error, setError] = useState('');
   const hacer = async (metodo: string, ruta: string) => {
     const r = await fetch(ruta, { method: metodo }).catch(() => null);
-    if (r?.ok) salir?.(); else setError('No se pudo. Inténtalo de nuevo.');
+    if (r?.ok) salir(); else setError('No se pudo. Inténtalo de nuevo.');
   };
   return (
     <>
       {error && <p role="alert" className="error">{error}</p>}
-      <footer>{seguro
+      <footer>{perder
+        ? <><span>{porEnviar === 1 ? 'Hay 1 movimiento' : `Hay ${porEnviar} movimientos`} sin sincronizar que perderías al salir.</span><button className="boton claro" onClick={() => setPerder(false)}>Quedarme</button><button className="boton rojo" onClick={() => hacer('POST', '/auth/salir')}>Salir igual</button></>
+        : seguro
         ? <><span>Se borrará todo y no se puede recuperar.</span><button className="boton claro" onClick={() => setSeguro(false)}>No</button><button className="boton rojo" onClick={() => hacer('DELETE', '/auth/cuenta')}>Borrar todo</button></>
-        : <><button className="boton rojo" onClick={() => setSeguro(true)}>Borrar mi cuenta</button><button className="boton claro" onClick={() => hacer('POST', '/auth/salir')}>Salir</button></>}</footer>
+        : <><button className="boton rojo" onClick={() => setSeguro(true)}>Borrar mi cuenta</button><button className="boton claro" onClick={() => (porEnviar ? setPerder(true) : hacer('POST', '/auth/salir'))}>Salir</button></>}</footer>
     </>
   );
 }

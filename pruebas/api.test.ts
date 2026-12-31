@@ -28,7 +28,7 @@ const nuevoD1 = async () => {
 };
 const HOY = '2026-12-30';
 const cliente = (almacen: Almacen | null) => {
-  const api = crearApi({ hoy: () => HOY, persona: async () => almacen && { nombre: 'Ana', almacen } });
+  const api = crearApi({ hoy: () => HOY, persona: async () => almacen && { id: 'ana', nombre: 'Ana', almacen } });
   return async (metodo: string, ruta: string, cuerpo?: unknown) => {
     const r = await api.request(ruta, { method: metodo, body: cuerpo === undefined ? undefined : JSON.stringify(cuerpo) });
     return { estado: r.status, datos: (await r.json()) as any };
@@ -42,6 +42,22 @@ describe.each([['D1', nuevoD1], ['memoria', async () => new AlmacenMemoria()]] a
   const estado = async (mes = '') => (await pedir('GET', `/estado${mes && `?mes=${mes}`}`)).datos as Estado;
   let almacen: Almacen;
   beforeEach(async () => { almacen = await nuevo(); pedir = cliente(almacen); });
+
+  it('un envío repetido con el mismo id no duplica ni pisa lo editado', async () => {
+    const id = crypto.randomUUID(), creado = '2026-12-30T15:00:00.000Z';
+    const primero = await pedir('POST', '/movimientos', gasto({ id, creado }));
+    expect(primero.estado).toBe(201);
+    expect(primero.datos.movimiento).toMatchObject({ id, creado });
+    await pedir('PUT', `/movimientos/${id}`, gasto({ centimos: 900 }));
+    const otra = await pedir('POST', '/movimientos', gasto({ id, creado }));
+    expect([otra.estado, otra.datos.movimiento.centimos]).toEqual([200, 900]);
+    expect((await estado()).movimientos).toHaveLength(1);
+  });
+  it('no acepta una hora de creación futura ni un id cualquiera', async () => {
+    const { datos } = await pedir('POST', '/movimientos', gasto({ creado: '2999-01-01T00:00:00.000Z' }));
+    expect(datos.movimiento.creado < '2999').toBe(true);
+    expect((await pedir('POST', '/movimientos', gasto({ id: 'hola' }))).estado).toBe(400);
+  });
 
   const cuenta = (x = {}) => ({ nombre: 'BCP', banco: 'bcp', tipo: 'debito', monto: 15000, linea: null, terminaciones: [], yape: false, ...x });
   const crear = async (x = {}) => (await pedir('POST', '/cuentas', cuenta(x))).datos.cuenta.id as string;
@@ -280,3 +296,12 @@ it('nadie ve ni toca lo de otra persona', async () => {
 });
 
 it('sin ingresar responde 401', async () => expect((await cliente(null)('GET', '/estado')).estado).toBe(401));
+
+it('con el id de otra persona no se ve ni se cambia su movimiento', async () => {
+  const ana = cliente(await nuevoD1()), luis = cliente(await nuevoD1());
+  const id = crypto.randomUUID();
+  await ana('POST', '/movimientos', gasto({ id }));
+  const r = await luis('POST', '/movimientos', gasto({ id, centimos: 1 }));
+  expect([r.estado, r.datos.movimiento]).toEqual([409, undefined]);
+  expect((await ana('GET', '/estado')).datos.movimientos[0].centimos).toBe(1500);
+});

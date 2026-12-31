@@ -30,8 +30,8 @@ export class AlmacenD1 implements Almacen {
     return this.sql(`SELECT ${MOV} FROM movimiento WHERE usuario_id = ?1 AND id = ?2`, id).first<Movimiento>();
   }
   async crearMovimiento(m: Movimiento) {
-    await this.sql(`INSERT INTO movimiento (usuario_id, ${MOV}) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)`,
-      m.id, m.sentido, m.centimos, m.fecha, m.detalle, m.clave, m.categoria, m.origen, m.creado, m.aviso, m.doble, m.cuenta, m.destino, m.terminacion).run();
+    return (await this.cambios(`INSERT INTO movimiento (usuario_id, ${MOV}) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15) ON CONFLICT (id) DO NOTHING`,
+      m.id, m.sentido, m.centimos, m.fecha, m.detalle, m.clave, m.categoria, m.origen, m.creado, m.aviso, m.doble, m.cuenta, m.destino, m.terminacion)) > 0;
   }
   async cambiarMovimiento(m: Movimiento) {
     await this.sql(`UPDATE movimiento SET sentido = ?3, centimos = ?4, fecha = ?5, detalle = ?6, clave = ?7, categoria = ?8, doble = ?9, cuenta = ?10, destino = ?11, terminacion = ?12

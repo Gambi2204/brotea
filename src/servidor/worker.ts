@@ -41,7 +41,7 @@ app.route('/api', crearApi({
   hoy: hoyEnLima,
   persona: async (c) => {
     const u = await usuarioDe(c);
-    return u && { nombre: u.nombre, almacen: new AlmacenD1(c.env.BD, u.id) };
+    return u && { id: u.id, nombre: u.nombre, almacen: new AlmacenD1(c.env.BD, u.id) };
   },
 }));
 

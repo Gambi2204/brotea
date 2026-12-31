@@ -37,7 +37,7 @@ export interface MetaVista extends Meta {
   necesario: number | null;
 }
 export interface Estado {
-  usuario: { nombre: string }; mes: string; hoy: string;
+  usuario: { id: string; nombre: string }; mes: string; hoy: string;
   resumen: { entra: number; sale: number; separado: number; porCategoria: { categoria: string; centimos: number }[] };
   movimientos: Movimiento[]; pendientes: Movimiento[]; dudosos: Dudoso[]; metas: MetaVista[];
   cuentas: CuentaVista[]; sinCuenta: SinCuenta[];
@@ -47,6 +47,21 @@ export interface Nivel { nivel: number; xp: number; desde: number; hasta: number
 
 /** Pasar dinero entre cuentas propias no es gasto ni ingreso: queda fuera de los totales. */
 export const PROPIA = 'propia';
+
+/** Totales de unos movimientos. Lo que falta clasificar también cuenta. */
+export function resumir(movimientos: Movimiento[]) {
+  const cuentan = movimientos.filter((m) => m.categoria !== PROPIA);
+  const total = (s: Sentido) => cuentan.filter((m) => m.sentido === s).reduce((t, m) => t + m.centimos, 0);
+  const suma = new Map<string, number>();
+  for (const m of cuentan) if (m.sentido === 'sale') {
+    const k = m.categoria ?? 'pendiente';
+    suma.set(k, (suma.get(k) ?? 0) + m.centimos);
+  }
+  return {
+    entra: total('entra'), sale: total('sale'),
+    porCategoria: [...suma].map(([categoria, centimos]) => ({ categoria, centimos })).sort((x, y) => y.centimos - x.centimos),
+  };
+}
 
 export const CATEGORIAS: Record<Sentido, Record<string, string>> = {
   sale: {

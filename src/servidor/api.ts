@@ -1,7 +1,7 @@
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 import {
-  CATEGORIAS, ETAPAS, PROPIA, claveDe, fechaValida, hoyEnLima, nivelDe, verMeta,
+  CATEGORIAS, ETAPAS, PROPIA, claveDe, fechaValida, hoyEnLima, nivelDe, resumir, verMeta,
   type Cuenta, type CuentaVista, type Estado, type Logro, type Meta, type Movimiento, type Sentido,
 } from '../compartido/dominio';
 import { nombreDeBanco, saldoActual } from '../compartido/cuentas';
@@ -9,7 +9,7 @@ import type { Almacen } from './almacen';
 
 z.config({ jitless: true }); // sin eval: lo exigen las políticas de seguridad de contenido
 
-export interface Persona { nombre: string; almacen: Almacen }
+export interface Persona { id: string; nombre: string; almacen: Almacen }
 export interface Opciones {
   /** Quién hace la petición; null si no ha ingresado. */
   persona: (c: Context) => Promise<Persona | null>;
@@ -26,6 +26,8 @@ const esquemaMovimiento = z.object({
   categoria: z.string().nullable(),
   cuenta: z.string().nullish(), destino: z.string().nullish(),
 }).refine((m) => m.categoria === null || esCategoria(m.sentido, m.categoria), 'Esa categoría no existe');
+/** El dispositivo pone el id y la hora: así puede reintentar un envío sin duplicarlo. */
+const esquemaNuevo = esquemaMovimiento.and(z.object({ id: z.uuid().optional(), creado: z.iso.datetime().optional() }));
 const esquemaClasificar = z.object({ categoria: z.string(), recordar: z.boolean(), destino: z.string().nullish() });
 const terminacion = z.string().regex(/^\d{4}$/, 'Pon solo los últimos 4 dígitos');
 const esquemaCuenta = z.object({
@@ -135,26 +137,18 @@ export function crearApi({ persona, hoy }: Opciones) {
   const noFuturo = (f: string) => { if (f > hoy()) throw new ErrorApi(400, 'La fecha no puede ser futura'); };
 
   api.get('/estado', async (c) => {
-    const { nombre, almacen: a } = c.get('persona');
+    const { id, nombre, almacen: a } = c.get('persona');
     const mes = c.req.query('mes') ?? hoy().slice(0, 7);
     if (!fechaValida(`${mes}-01`)) throw new ErrorApi(400, 'El mes no es válido');
     const [movimientos, pendientes, dudosos, metas, aportes, logros, cuentas, sinCuenta] = await Promise.all([
       a.movimientosDelMes(mes), a.pendientes(), a.dudosos(), a.metas(), a.aportes(), a.logros(), verCuentas(a), a.sinCuenta(),
     ]);
-    const cuentan = movimientos.filter((m) => m.categoria !== PROPIA);
-    const total = (s: Sentido) => cuentan.filter((m) => m.sentido === s).reduce((t, m) => t + m.centimos, 0);
-    const suma = new Map<string, number>();
-    for (const m of cuentan) if (m.sentido === 'sale') {
-      const k = m.categoria ?? 'pendiente';
-      suma.set(k, (suma.get(k) ?? 0) + m.centimos);
-    }
     return c.json<Estado>({
-      usuario: { nombre }, mes, hoy: hoy(), movimientos, pendientes, dudosos, logros, cuentas,
+      usuario: { id, nombre }, mes, hoy: hoy(), movimientos, pendientes, dudosos, logros, cuentas,
       sinCuenta: sinCuenta.filter((s) => cuentas.some((c) => c.banco === s.origen)),
       resumen: {
-        entra: total('entra'), sale: total('sale'),
+        ...resumir(movimientos),
         separado: aportes.filter((x) => x.fecha.startsWith(mes)).reduce((t, x) => t + x.centimos, 0),
-        porCategoria: [...suma].map(([categoria, n]) => ({ categoria, centimos: n })).sort((x, y) => y.centimos - x.centimos),
       },
       metas: metas.map((m) => verMeta(m, aportes.filter((x) => x.metaId === m.id), hoy())),
       nivel: nivelDe(logros.reduce((s, l) => s + l.xp, 0)),
@@ -163,12 +157,16 @@ export function crearApi({ persona, hoy }: Opciones) {
 
   api.post('/movimientos', async (c) => {
     const { almacen: a } = c.get('persona');
-    const d = await leer(c, esquemaMovimiento);
+    const { id = crypto.randomUUID(), creado, ...d } = await leer(c, esquemaNuevo);
+    const yaEsta = async () => { const m = await a.movimiento(id); return m && c.json({ movimiento: m, logros: [] as Logro[] }); };
+    const antes = await yaEsta();
+    if (antes) return antes;
     noFuturo(d.fecha);
+    const ahora = new Date().toISOString();
     const clave = claveDe(d.detalle);
     const categoria = d.categoria ?? (clave ? await a.regla(d.sentido, clave) : null);
-    const m: Movimiento = { ...d, ...await revisarCuentas(a, { ...d, categoria, cuenta: d.cuenta ?? null, destino: d.destino ?? null }), terminacion: null, clave, categoria, id: crypto.randomUUID(), origen: 'manual', creado: new Date().toISOString(), aviso: null, doble: null };
-    await a.crearMovimiento(m);
+    const m: Movimiento = { ...d, ...await revisarCuentas(a, { ...d, categoria, cuenta: d.cuenta ?? null, destino: d.destino ?? null }), terminacion: null, clave, categoria, id, origen: 'manual', creado: creado && creado < ahora ? creado : ahora, aviso: null, doble: null };
+    if (!(await a.crearMovimiento(m))) return (await yaEsta()) ?? c.json({ error: 'No se pudo guardar. Anótalo de nuevo.' }, 409);
     return c.json({ movimiento: m, logros: await premiarClasificacion(a) }, 201);
   });
   api.put('/movimientos/:id', async (c) => {

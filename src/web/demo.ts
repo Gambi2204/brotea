@@ -83,7 +83,7 @@ const guardado = (): Datos | null => { try { return JSON.parse(localStorage.getI
 /** La misma API del servidor, corriendo en el navegador. Nada sale del dispositivo. */
 export function crearDemo(): { pedir: Pedir; reiniciar: () => void; traerCorreos: () => Promise<unknown> } {
   const almacen = new AlmacenMemoria(guardado() ?? ejemplo(hoyEnLima()), guardar);
-  const api = crearApi({ hoy: hoyEnLima, persona: async () => ({ nombre: 'Visitante', almacen }) });
+  const api = crearApi({ hoy: hoyEnLima, persona: async () => ({ id: 'demo', nombre: 'Visitante', almacen }) });
   return {
     pedir: async (ruta, opciones) => api.request(ruta, opciones),
     traerCorreos: () => importar(almacen, avisosDeEjemplo(Date.now()), TITULAR),

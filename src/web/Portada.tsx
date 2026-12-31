@@ -12,10 +12,10 @@ const ERRORES: Record<string, string> = {
   invitacion: 'Para crear una cuenta necesitas un enlace de invitación vigente. Mientras tanto, puedes probar con datos de ejemplo.',
 };
 
-export function Portada({ verDemo, entrar }: { verDemo: () => void; entrar: () => void }) {
+export function Portada({ enEspera, verDemo, entrar }: { enEspera: number; verDemo: () => void; entrar: () => void }) {
   const [formas, setFormas] = useState({ google: false, local: false });
   const [error, setError] = useState(ERRORES[consulta.get('ingreso') ?? ''] ?? '');
-  useEffect(() => { fetch('/auth/formas').then((r) => r.json()).then((f) => setFormas(f as typeof formas), () => {}); }, []);
+  useEffect(() => { fetch('/auth/formas').then((r) => r.json()).then((f) => setFormas(f as typeof formas), () => setError('No hay conexión. Para entrar a tu cuenta necesitas internet.')); }, []);
   const local = async () => {
     const r = await fetch('/auth/local', { method: 'POST' }).catch(() => null);
     if (r?.ok) entrar(); else setError('No se pudo entrar. ¿Aplicaste las migraciones?');
@@ -30,6 +30,7 @@ export function Portada({ verDemo, entrar }: { verDemo: () => void; entrar: () =
           {formas.local && <button className="boton" onClick={local}>Entrar en modo local</button>}
           <button className="boton claro" onClick={verDemo}>Probar con datos de ejemplo</button>
         </div>
+        {enEspera > 0 && <p>{enEspera === 1 ? 'Hay 1 movimiento' : `Hay ${enEspera} movimientos`} por sincronizar en este dispositivo. Entra con la misma cuenta para enviarlos.</p>}
         {invitacion && <p>Te invitaron a Brotea: entra con Google para crear tu cuenta. Quien te invitó administra la app y su base de datos.</p>}
         <p className="legal"><a href="/privacidad">Política de privacidad</a></p>
         {error && <p role="alert" className="error">{error}</p>}

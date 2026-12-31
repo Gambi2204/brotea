@@ -7,7 +7,7 @@ export type Ejecutar = (metodo: string, ruta: string, cuerpo?: unknown, aviso?: 
 
 export function Dialogo({ titulo, cerrar, children }: { titulo: string; cerrar: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => { const d = ref.current!; if (!d.open) d.showModal(); return () => d.close(); }, []);
+  useEffect(() => { const d = ref.current!; if (!d.open) d.showModal(); d.querySelector<HTMLElement>('[data-foco]')?.focus(); return () => d.close(); }, []);
   return (
     <dialog ref={ref} onCancel={(e) => { e.preventDefault(); cerrar(); }} onMouseDown={(e) => e.target === ref.current && cerrar()} aria-label={titulo}>
       <div className="contenido">
@@ -20,7 +20,7 @@ export function Dialogo({ titulo, cerrar, children }: { titulo: string; cerrar: 
 
 export const aTexto = (centimos: number) => (centimos / 100).toFixed(2).replace(/\.00$/, '');
 export const Monto = ({ valor, cambiar, etiqueta = 'Monto', foco, id = 'monto' }: { id?: string; valor: string; cambiar: (v: string) => void; etiqueta?: string; foco?: boolean }) => (
-  <label className="monto">{etiqueta}<span><b>S/</b><input id={id} inputMode="decimal" autoComplete="off" autoFocus={foco} placeholder="0.00" value={valor} onChange={(e) => cambiar(e.target.value)} /></span></label>
+  <label className="monto">{etiqueta}<span><b>S/</b><input id={id} inputMode="decimal" autoComplete="off" data-foco={foco || undefined} placeholder="0.00" value={valor} onChange={(e) => cambiar(e.target.value)} /></span></label>
 );
 export const Lados = <T extends string>({ valor, cambiar, opciones, nombre }: { valor: T; cambiar: (v: T) => void; opciones: [T, string][]; nombre: string }) => (
   <div className="lados" role="group" aria-label={nombre} style={{ gridTemplateColumns: `repeat(${opciones.length}, 1fr)` }}>
@@ -50,7 +50,8 @@ const Eleccion = ({ id, etiqueta, valor, cambiar, cuentas }: { id: string; etiqu
   </select></label>
 );
 
-export function FormMovimiento({ actual, cuentas, hoy, ejecutar, cerrar, borrar }: {
+export function FormMovimiento({ actual, rapido, problema, cuentas, hoy, ejecutar, cerrar, borrar }: {
+  /** Abierto desde el ícono del celular: suele ser un yapeo chico, que no avisa. */ rapido?: boolean; problema?: string;
   actual?: Movimiento; cuentas: Cuenta[]; hoy: string; ejecutar: Ejecutar; cerrar: () => void; borrar: (m: Movimiento) => void;
 }) {
   const [sentido, setSentido] = useState<Sentido>(actual?.sentido ?? 'sale');
@@ -59,7 +60,7 @@ export function FormMovimiento({ actual, cuentas, hoy, ejecutar, cerrar, borrar 
   const [fecha, setFecha] = useState(actual?.fecha ?? hoy);
   const [categoria, setCategoria] = useState(actual?.categoria ?? '');
   // Lo que se anota a mano suele ser efectivo: lo demás llega por correo.
-  const [cuenta, setCuenta] = useState(actual ? actual.cuenta ?? '' : cuentas.find((c) => c.tipo === 'efectivo')?.id ?? '');
+  const [cuenta, setCuenta] = useState(actual ? actual.cuenta ?? '' : ((rapido && cuentas.find((c) => c.yape)) || cuentas.find((c) => c.tipo === 'efectivo'))?.id ?? '');
   const [destino, setDestino] = useState(actual?.destino ?? '');
   const pasa = categoria === PROPIA && sentido === 'sale';
   const { alEnviar, ocupado, error } = useEnvio(() => {
@@ -71,6 +72,7 @@ export function FormMovimiento({ actual, cuentas, hoy, ejecutar, cerrar, borrar 
   return (
     <Dialogo titulo={actual ? 'Editar movimiento' : 'Nuevo movimiento'} cerrar={cerrar}>
       <form onSubmit={alEnviar} noValidate>
+        {problema && <p role="alert" className="error">No se pudo sincronizar: {problema}</p>}
         <Lados nombre="Tipo" valor={sentido} cambiar={(s) => { setSentido(s); setCategoria(''); }} opciones={[['sale', 'Gasto'], ['entra', 'Ingreso']]} />
         <Monto valor={monto} cambiar={setMonto} foco={!actual} />
         <label>{sentido === 'sale' ? '¿En qué o dónde?' : '¿De quién o de qué?'}<input id="detalle" maxLength={120} value={detalle} onChange={(e) => setDetalle(e.target.value)} placeholder="Opcional" /></label>
@@ -111,7 +113,7 @@ export function FormMeta({ actual, ejecutar, cerrar }: { actual?: MetaVista; eje
   return (
     <Dialogo titulo={actual ? 'Editar meta' : 'Nueva meta'} cerrar={cerrar}>
       <form onSubmit={alEnviar} noValidate>
-        <label>¿Para qué ahorras?<input id="nombre" maxLength={60} autoFocus={!actual} value={nombre} onChange={(e) => setNombre(e.target.value)} placeholder="Un viaje, una laptop, una cena" /></label>
+        <label>¿Para qué ahorras?<input id="nombre" maxLength={60} data-foco={!actual || undefined} value={nombre} onChange={(e) => setNombre(e.target.value)} placeholder="Un viaje, una laptop, una cena" /></label>
         <div className="dos">
           <Monto etiqueta="¿Cuánto necesitas?" valor={monto} cambiar={setMonto} />
           <label>¿Para cuándo? (opcional)<input id="limite" type="date" value={limite} onChange={(e) => setLimite(e.target.value)} /></label>

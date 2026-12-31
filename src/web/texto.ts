@@ -6,4 +6,6 @@ export const fechaLarga = formato({ day: 'numeric', month: 'long', year: 'numeri
 const mes = formato({ month: 'long', year: 'numeric' });
 
 export const fechaCorta = (f: string, hoy: string) => (f === hoy ? 'Hoy' : f === sumarDias(hoy, -1) ? 'Ayer' : corta(f));
+const momento = new Intl.DateTimeFormat('es-PE', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+export const fechaHora = (iso: string) => momento.format(new Date(iso));
 export const nombreMes = (m: string) => { const t = mes(`${m}-01`); return t[0]!.toUpperCase() + t.slice(1); };

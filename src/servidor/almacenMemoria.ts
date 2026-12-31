@@ -17,7 +17,11 @@ export class AlmacenMemoria implements Almacen {
   async movimientosDelMes(mes: string) { return recientes(this.datos.movimientos.filter((m) => m.fecha.startsWith(mes))); }
   async pendientes() { return recientes(this.datos.movimientos.filter((m) => m.categoria === null)); }
   async movimiento(id: string) { return this.datos.movimientos.find((m) => m.id === id) ?? null; }
-  crearMovimiento(m: Movimiento) { this.datos.movimientos.push(m); return this.listo(undefined); }
+  crearMovimiento(m: Movimiento) {
+    const nuevo = !this.datos.movimientos.some((x) => x.id === m.id);
+    if (nuevo) this.datos.movimientos.push(m);
+    return this.listo(nuevo);
+  }
   cambiarMovimiento(m: Movimiento) {
     this.datos.movimientos = this.datos.movimientos.map((x) => (x.id === m.id ? m : x));
     return this.listo(undefined);

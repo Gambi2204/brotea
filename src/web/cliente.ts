@@ -11,7 +11,8 @@ export async function enviar<T>(pedir: Pedir, metodo: string, ruta: string, cuer
       method: metodo,
       ...(cuerpo === undefined ? {} : { body: JSON.stringify(cuerpo), headers: { 'Content-Type': 'application/json' } }),
     });
-  } catch {
+  } catch (x) {
+    if (x instanceof ErrorPedido) throw x;
     throw new ErrorPedido(0, 'No hay conexión. Inténtalo de nuevo.');
   }
   const datos = await r.json().catch(() => ({}));
