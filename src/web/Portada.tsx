@@ -31,6 +31,7 @@ export function Portada({ verDemo, entrar }: { verDemo: () => void; entrar: () =
           <button className="boton claro" onClick={verDemo}>Probar con datos de ejemplo</button>
         </div>
         {invitacion && <p>Te invitaron a Brotea: entra con Google para crear tu cuenta. Quien te invitó administra la app y su base de datos.</p>}
+        <p className="legal"><a href="/privacidad">Política de privacidad</a></p>
         {error && <p role="alert" className="error">{error}</p>}
       </div>
       <Jardin metas={vitrina} abrir={verDemo} sembrar={verDemo} />

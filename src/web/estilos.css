@@ -94,7 +94,7 @@ input:not([type=checkbox]), select, .monto span { width: 100%; min-height: 48px;
 @keyframes sube { from { transform: translateY(16px); opacity: 0 } }
 
 .portada { min-height: 100dvh; display: flex; flex-direction: column; background: var(--cielo) } .portada .jardin { flex: 1; display: flex; align-items: flex-end }
-.presentacion { padding-block: clamp(36px, 7vh, 80px) 24px; width: 100% } .presentacion h1 { font-size: clamp(36px, 5.500vw, 60px); max-width: 15ch; line-height: 1.02 } .presentacion p { font-size: 19px; max-width: 46ch; margin: 16px 0 22px } .fila { display: flex; gap: 10px; flex-wrap: wrap } .portada .claro { background: var(--fondo) }
+.presentacion { padding-block: clamp(36px, 7vh, 80px) 24px; width: 100% } .presentacion h1 { font-size: clamp(36px, 5.500vw, 60px); max-width: 15ch; line-height: 1.02 } .presentacion p { font-size: 19px; max-width: 46ch; margin: 16px 0 22px } .fila { display: flex; gap: 10px; flex-wrap: wrap } .presentacion .legal { font-size: 15px; margin: 16px 0 0 } .portada .claro { background: var(--fondo) }
 
 @media (max-width: 760px) {
   .cabecera .ancho { justify-content: space-between; height: 58px }

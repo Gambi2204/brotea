@@ -221,7 +221,7 @@ export function App({ pedir, reiniciar, traerCorreos, salir }: { traerCorreos?: 
         </div>}
         <p className="ancho pie">{reiniciar
           ? <>Datos de ejemplo, guardados solo en este navegador. <button className="enlace" onClick={() => { reiniciar(); setMes(undefined); void cargar(); setAviso({ texto: 'Datos de ejemplo restaurados' }); }}>Empezar de nuevo</button></>
-          : <>Hola, {e.usuario.nombre}. {invitacion?.organiza && <button className="enlace" onClick={() => setVentana({ tipo: 'invitar' })}>Invitar amigos</button>}</>}</p>
+          : <>Hola, {e.usuario.nombre}. {invitacion?.organiza && <button className="enlace" onClick={() => setVentana({ tipo: 'invitar' })}>Invitar amigos</button>} <a className="enlace" href="/privacidad">Privacidad</a></>}</p>
       </main>
 
       {ventana?.tipo === 'movimiento' && (!id || movimiento) && <FormMovimiento actual={movimiento} cuentas={e.cuentas} hoy={e.hoy} ejecutar={ejecutar} cerrar={cerrar} borrar={borrarMovimiento} />}
