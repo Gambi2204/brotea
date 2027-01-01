@@ -1,4 +1,4 @@
-import { PROPIA, fechaValida, hoyEnLima, type Sentido } from './dominio';
+import { DIAS_RETENCION, PROPIA, diasEntre, fechaValida, hoyEnLima, type Sentido } from './dominio';
 
 /** Lee los avisos de Yape, BCP, BBVA y Lemon. Solo reglas fijas: ningún correo se envía a otro servicio. */
 export interface Correo { id: string; de: string; asunto: string; cuerpo: string; recibido: number }
@@ -174,6 +174,8 @@ export function adivinar(sentido: Sentido, detalle: string): string | null {
 }
 
 interface Parecible { detalle: string; sentido: Sentido; centimos: number; fecha: string; origen: string; clave: string; categoria: string | null; aviso: string | null; creado: string }
+/** Desde este monto se sospecha de un aviso atrasado por una retención. */
+const GRANDE = 100_00;
 const CERCA = 10 * 60_000, CERCA_APP = 30 * 60_000;
 const deApp = (m: Parecible) => Boolean(m.aviso?.startsWith('app-'));
 /** Un yapeo recibido lo notifica Yape y lo manda por correo el BCP. */
@@ -188,7 +190,10 @@ export function comparar(nuevo: Parecible, otro: Parecible): 'mismo' | 'quizas' 
     return !nuevo.detalle || !otro.detalle || nuevo.clave === otro.clave || mismaPersona(nuevo.detalle, otro.detalle) ? 'mismo' : 'quizas';
   }
   if (nuevo.categoria === PROPIA || otro.categoria === PROPIA) return null;
-  if (otro.aviso === null) return nuevo.fecha === otro.fecha ? 'quizas' : null;
+  if (otro.aviso === null) {
+    const atraso = diasEntre(otro.fecha, nuevo.fecha);
+    return atraso === 0 || (nuevo.centimos >= GRANDE && atraso > 0 && atraso <= DIAS_RETENCION) ? 'quizas' : null;
+  }
   // Dos avisos del mismo formato son dos pagos, aunque el monto y el comercio coincidan.
   if (nuevo.aviso === otro.aviso || Math.abs(Date.parse(nuevo.creado) - Date.parse(otro.creado)) > CERCA) return null;
   return nuevo.origen === otro.origen && nuevo.clave === otro.clave ? 'mismo' : 'quizas';

@@ -1,6 +1,6 @@
 import { adivinar, comparar, leerAviso, type Correo, type Lectura } from '../compartido/avisos';
 import { ubicar } from '../compartido/cuentas';
-import { PROPIA, claveDe, sumarDias, type Movimiento } from '../compartido/dominio';
+import { DIAS_RETENCION, PROPIA, claveDe, sumarDias, type Movimiento } from '../compartido/dominio';
 import type { Almacen } from './almacen';
 
 export type Resultado = 'nuevo' | 'visto' | 'repetido' | 'ignorado' | 'desconocido';
@@ -32,7 +32,7 @@ export async function importar(a: Almacen, correos: Correo[], titular: string, l
   const guardar: typeof leidos = [];
   if (leidos.length) {
     const fechas = leidos.map((x) => x.movimiento.fecha).sort();
-    const [reglas, cercanos] = await Promise.all([a.reglas(), a.movimientosEntre(sumarDias(fechas[0]!, -1), sumarDias(fechas.at(-1)!, 1))]);
+    const [reglas, cercanos] = await Promise.all([a.reglas(), a.movimientosEntre(sumarDias(fechas[0]!, -DIAS_RETENCION), sumarDias(fechas.at(-1)!, 1))]);
     const regla = new Map(reglas.map((r) => [`${r.sentido}:${r.clave}`, r.categoria]));
     for (const { correo, movimiento: m } of leidos) {
       if (m.categoria !== PROPIA && !m.detalle.endsWith('aproximado)')) m.categoria = regla.get(`${m.sentido}:${m.clave}`) ?? m.categoria;

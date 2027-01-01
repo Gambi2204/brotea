@@ -17,6 +17,8 @@ export interface Movimiento {
   /** Últimos 4 dígitos que trae el aviso. */
   terminacion: string | null;
 }
+/** Con un monto grande o en feriado, el banco retiene el dinero y avisa recién al procesarlo. */
+export const DIAS_RETENCION = 5;
 export type TipoCuenta = 'debito' | 'credito' | 'efectivo';
 export interface Cuenta {
   id: string; nombre: string; banco: string; tipo: TipoCuenta;

@@ -1,5 +1,5 @@
 import type { Leido } from './avisos';
-import { PROPIA, diasEntre, hoyEnLima, type Automatico, type Cuenta, type CuentaVista, type Movimiento } from './dominio';
+import { DIAS_RETENCION, PROPIA, diasEntre, hoyEnLima, type Automatico, type Cuenta, type CuentaVista, type Movimiento } from './dominio';
 
 export const BANCOS = ['BCP', 'BBVA', 'Interbank', 'Scotiabank', 'BanBif', 'Pichincha', 'Banco de la Nación', 'Mibanco', 'Falabella', 'Ripley', 'Caja Arequipa', 'Caja Huancayo', 'Yape', 'Sip', 'Ligo', 'Prex', 'Lemon'];
 /** Bancos y apps cuyos avisos se leen del correo. */
@@ -16,7 +16,7 @@ function posterior(m: Movimiento, c: { desde: string }): boolean {
 
 /** Si los dos movimientos pueden ser la salida y la llegada del mismo pase entre cuentas propias. */
 const esElOtroLado = (m: Movimiento, o: Movimiento) => o.sentido !== m.sentido && o.centimos === m.centimos
-  && Math.abs(diasEntre(o.fecha, m.fecha)) <= 1 && (!o.destino || o.destino === m.cuenta);
+  && Math.abs(diasEntre(o.fecha, m.fecha)) <= DIAS_RETENCION && (!o.destino || o.destino === m.cuenta);
 
 /** Llegó dinero de otra cuenta propia y no se sabe de cuál, así que a esa no se le descontó. */
 export const faltaOrigen = (m: Movimiento, movimientos: Movimiento[]) => m.sentido === 'entra' && m.categoria === PROPIA && Boolean(m.cuenta) && !m.destino
