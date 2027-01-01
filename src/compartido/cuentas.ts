@@ -3,7 +3,7 @@ import { PROPIA, diasEntre, hoyEnLima, type Automatico, type Cuenta, type Cuenta
 
 export const BANCOS = ['BCP', 'BBVA', 'Interbank', 'Scotiabank', 'BanBif', 'Pichincha', 'Banco de la Nación', 'Mibanco', 'Falabella', 'Ripley', 'Caja Arequipa', 'Caja Huancayo', 'Yape', 'Sip', 'Ligo', 'Prex', 'Lemon'];
 /** Bancos y apps cuyos avisos se leen del correo. */
-export const CON_AVISOS = ['Yape', 'BCP', 'BBVA'];
+export const CON_AVISOS = ['Yape', 'BCP', 'BBVA', 'Lemon'];
 
 const igual = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 export const nombreDeBanco = (t: string) => BANCOS.find((b) => igual(b, t)) ?? t;
@@ -67,6 +67,7 @@ export function ubicar(l: Leido, cuentas: Cuenta[]): { cuenta: string | null; de
   const cuenta = l.origen === 'Yape' ? conYape
     : porDigitos(l.terminacion) ?? unica(conTarjeta ? delBanco.filter((c) => !ahorro.includes(c) || debito === debitos) : debito) ?? (l.aviso === 'bcp-yapeo-recibido' ? debito.find((c) => c.yape) ?? null : null);
   const destino = !l.propia || l.sentido === 'entra' ? null
-    : porDigitos(l.haciaTerminacion) ?? (l.aviso === 'bbva-tarjeta' ? unica(delBanco.filter((c) => c.tipo === 'credito')) : l.haciaYape ? conYape : null);
+    : porDigitos(l.haciaTerminacion) ?? (l.aviso === 'bbva-tarjeta' ? unica(delBanco.filter((c) => c.tipo === 'credito')) : l.haciaYape ? conYape
+      : l.haciaBanco ? unica(cuentas.filter((c) => c.tipo === 'debito' && !c.ahorro && c.banco.toLowerCase() === l.haciaBanco!.toLowerCase())) : null);
   return { cuenta: cuenta?.id ?? null, destino: destino && destino.id !== cuenta?.id ? destino.id : null };
 }

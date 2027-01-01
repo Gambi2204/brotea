@@ -15,7 +15,7 @@ Finanzas personales en soles. Tus gastos llegan desde los avisos del banco, los 
 
 ### Anota por ti
 
-- **Avisos del banco:** lee los correos de Yape, BCP y BBVA y, en Android, también sus notificaciones y las de Lemon.
+- **Avisos del banco:** lee los correos de Yape, BCP, BBVA y Lemon y, en Android, también sus notificaciones.
 - **Clasificar con un toque:** recuerda cada comercio para la próxima vez.
 - **Sin repetidos:** si el banco avisa dos veces del mismo pago, queda uno. Si hay duda, te pregunta.
 
@@ -79,7 +79,7 @@ Entra a http://localhost:8787 y elige "Entrar en modo local".
 
 ## Avisos del banco
 
-Un script en el Gmail de cada persona (`correo/Codigo.gs`) busca cada 5 minutos los avisos de Yape, BCP y BBVA y los envía a Brotea. Se configura desde la app, en "Conectar avisos".
+Un script en el Gmail de cada persona (`correo/Codigo.gs`) busca cada 5 minutos los avisos de Yape, BCP, BBVA y Lemon y los envía a Brotea. Se configura desde la app, en "Conectar avisos".
 
 - El script tiene permiso de solo lectura y no envía códigos de seguridad ni estados de cuenta.
 - El servidor extrae monto, fecha y comercio con reglas fijas. No guarda el texto del correo ni lo manda a otro servicio.

@@ -1,5 +1,5 @@
 /**
- * Brotea: envía a tu cuenta los avisos de Yape, BCP y BBVA que llegan a este Gmail.
+ * Brotea: envía a tu cuenta los avisos de Yape, BCP, BBVA y Lemon que llegan a este Gmail.
  * Solo lee: no puede borrar, mover ni responder correos.
  * Ejecuta "conectar" una vez. Para apagarlo, ejecuta "desconectar".
  */
@@ -7,10 +7,10 @@ const DIRECCION = '__DIRECCION__';
 const CLAVE = '__CLAVE__';
 const DIAS_ATRAS = 30;
 
-const REMITENTES = ['notificaciones@yape.pe', 'notificaciones@notificacionesbcp.com.pe', 'procesos@bbva.com.pe'];
+const REMITENTES = ['notificaciones@yape.pe', 'notificaciones@notificacionesbcp.com.pe', 'procesos@bbva.com.pe', 'notificaciones@lemoncash.com.ar'];
 // Los códigos de seguridad y los estados de cuenta nunca salen de tu correo.
-const PRIVADO = /otp|clave|c[oó]digo|validaci[oó]n|contrase|estado de cuenta|informaci[oó]n de tu cr[eé]dito|adeudo|afiliaci|actualiza/i;
-const MOVIMIENTO = /consumo|yape|plin|transf|pago|retiro|wardadito/i;
+const PRIVADO = /otp|clave|c[oó]digo|validaci[oó]n|contrase|estado de cuenta|informaci[oó]n de tu cr[eé]dito|adeudo|afiliaci|actualiza|inicia(?:r)? sesi[oó]n|dispositivo/i;
+const MOVIMIENTO = /consumo|yape|plin|transf|pago|retiro|wardadito|(?:enviaste|recibiste) S\/|vendiste exitosamente/i;
 
 function conectar() {
   desconectar();

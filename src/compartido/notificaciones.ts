@@ -8,7 +8,10 @@ const APPS: [RegExp, string][] = [
 ];
 const SOLES = String.raw`S\/\.? ?(\d[\d,]*(?:\.\d{1,2})?)`;
 const NOMBRE = String.raw`(.+?)(?=\.(?: |$)|,| (?:con|desde|el|por|usando|v[ií]a|terminad[ao]) | Tu | El c[oó]d|$)`;
-const PROMO = /hasta S\/|\bgana\b|sorteo|pr[eé]stamo|cr[eé]dito (?:pre)?aprobado|solicita|descuento|promoci|cashback|te prestamos|rechazad|no se pudo|denegad|solicitud de|te (?:pide|solicita|cobr[oó])/i;
+const PROMO = /hasta S\/|\bgana\b|sorteo|pr[eé]stamo|cr[eé]dito (?:pre)?aprobado|solicita|descuento|promoci|te prestamos|rechazad|no se pudo|denegad|solicitud de|te (?:pide|solicita|cobr[oó])/i;
+
+/** Lemon puede nombrar el cashback en una compra real: solo es promoción si no dice cuánto se pagó. */
+const PAGADO = new RegExp(String.raw`(?:pagaste|consumo de|compra (?:aprobada|exitosa|realizada))(?=[ ,:])[^.]*?${SOLES}`, 'i');
 
 /** [formato, sentido, patrón, posición del monto, posición del nombre] */
 const FORMAS: [string, Sentido, RegExp, number, number][] = [
@@ -25,7 +28,7 @@ const FORMAS: [string, Sentido, RegExp, number, number][] = [
 export function leerNotificacion(c: Correo, titular: string): Lectura {
   const origen = APPS.find(([r]) => r.test(c.de))?.[1];
   const t = limpiar(c.cuerpo);
-  if (!origen || PROMO.test(t)) return 'ignorado';
+  if (!origen || PROMO.test(t) || (/cashback/i.test(t) && !PAGADO.test(t))) return 'ignorado';
   for (const [aviso, sentido, patron, iMonto, iNombre] of FORMAS) {
     const m = patron.exec(t);
     if (!m) continue;

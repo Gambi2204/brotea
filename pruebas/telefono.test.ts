@@ -20,11 +20,13 @@ describe('notificaciones', () => {
     ['consumo', 'Banca Móvil BCP', 'Realizaste un consumo de S/ 8.40 en BODEGA ROSITA con tu tarjeta terminada en 0001', { aviso: 'app-consumo', sentido: 'sale', centimos: 840, detalle: 'Bodega Rosita', terminacion: '0001' }],
     ['Lemon', 'Lemon Cash', 'Recibiste S/ 45 🙌 LUIS SOTO MENDOZA te envió dinero. Ya lo puedes encontrar en tu cuenta.', { aviso: 'app-recibido', origen: 'Lemon', sentido: 'entra', centimos: 4500, detalle: 'Luis Soto Mendoza', propia: false }],
     ['Lemon, de mí y con más decimales', 'com.applemoncash', 'Recibiste S/ 1,045.5000 🙌 ANA MARIA QUISPE ROJAS te envió dinero.', { origen: 'Lemon', centimos: 104550, propia: true }],
+    ['compra con cashback', 'Lemon Cash', 'Pagaste S/ 18.50 en BODEGA ROSITA. Ganaste cashback en Bitcoin', { origen: 'Lemon', sentido: 'sale', centimos: 1850, detalle: 'Bodega Rosita' }],
     ['plineaste', 'Interbank', 'Plineaste S/ 5.00 a Rosa Flores', { origen: 'Interbank', sentido: 'sale', detalle: 'Rosa Flores' }],
   ];
   it.each(casos)('%s', (_, de, t, esperado) => expect(leer(de, t)).toMatchObject(esperado));
   it('no anota promociones, rechazos, cobros ni otras apps', () => {
     for (const t of ['Gana hasta S/ 100 pagando con tu tarjeta', 'Tienes un préstamo de S/ 5,000 listo', 'Tu compra de S/ 20.00 en TAMBO fue rechazada', 'Luis te solicita un pago de S/ 4', 'Tu clave es 0000']) expect(leer('BBVA', t)).toBe('ignorado');
+    expect(leer('Lemon Cash', 'Cashback de S/ 20 en tu próxima compra')).toBe('ignorado');
     expect(leer('WhatsApp', 'Luis te envió un pago por S/ 9')).toBe('ignorado');
     expect(leer('BBVA', 'Movimiento por S/ 9.00')).toBe('desconocido');
   });

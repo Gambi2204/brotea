@@ -108,11 +108,12 @@ export function FormCuenta({ actual, cuentas, ejecutar, cerrar, otra }: { actual
           <label>Nombre (opcional)<input id="nombre-cuenta" maxLength={40} value={nombre} onChange={(e) => setNombre(e.target.value)} placeholder={propuesto || 'Sueldo, ahorros...'} /></label>
           {tipo !== 'efectivo' && <label>Últimos 4 dígitos (opcional)<input id="digitos" inputMode="numeric" autoComplete="off" maxLength={40} value={digitos} onChange={(e) => setDigitos(e.target.value)} placeholder="1234" /></label>}
         </div>
-        {tipo !== 'efectivo' && elBanco && <p className="nota">{CON_AVISOS.includes(elBanco) && !ahorro
+        {tipo !== 'efectivo' && elBanco && <p className="nota">{elBanco === 'Lemon' && !ahorro
+          ? 'Lemon manda un correo cuando envías, recibes o vendes. Las compras con su tarjeta solo llegan como notificación: conéctalas en "Conectar avisos".'
+          : CON_AVISOS.includes(elBanco) && !ahorro
           ? 'Si conectaste tus avisos, este saldo se actualiza solo. Si algo no llegó, corrige el monto y Brotea anota la diferencia.'
           : automatica ? 'El banco no avisa cuando guarda, así que Brotea lo calcula. Si no coincide, corrige el monto.'
           : ahorro && CON_AVISOS.includes(elBanco) ? 'Los bancos no suelen avisar cuando guardas dinero aquí. Anótalo como "Entre mis cuentas" o corrige el monto cuando quieras.'
-          : elBanco === 'Lemon' ? 'En Android, Brotea lee las notificaciones de Lemon cuando te envían soles. Lo que compres o vendas ahí no llega: corrige el monto cuando quieras.'
           : 'Todavía no leemos los correos de este banco. Anota sus movimientos a mano o corrige el monto cuando quieras: Brotea anota la diferencia.'}</p>}
         {error}
         <footer>

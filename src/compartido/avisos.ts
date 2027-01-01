@@ -1,6 +1,6 @@
 import { PROPIA, fechaValida, hoyEnLima, type Sentido } from './dominio';
 
-/** Lee los avisos de Yape, BCP y BBVA. Solo reglas fijas: ningún correo se envía a otro servicio. */
+/** Lee los avisos de Yape, BCP, BBVA y Lemon. Solo reglas fijas: ningún correo se envía a otro servicio. */
 export interface Correo { id: string; de: string; asunto: string; cuerpo: string; recibido: number }
 export interface Leido {
   aviso: string; origen: string; sentido: Sentido; centimos: number; fecha: string; detalle: string;
@@ -10,6 +10,8 @@ export interface Leido {
   /** Últimos 4 dígitos de la cuenta o tarjeta usada, y de la cuenta propia que recibe. */
   terminacion: string | null; haciaTerminacion: string | null;
   haciaYape: boolean;
+  /** Banco de la cuenta que recibe, si el aviso lo dice. */
+  haciaBanco?: string;
 }
 export type Lectura = Leido | 'ignorado' | 'desconocido';
 
@@ -20,6 +22,7 @@ export const REMITENTES: Record<string, string> = {
   'notificaciones@yape.pe': 'Yape',
   'notificaciones@notificacionesbcp.com.pe': 'BCP',
   'procesos@bbva.com.pe': 'BBVA',
+  'notificaciones@lemoncash.com.ar': 'Lemon',
 };
 
 const plano = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -137,7 +140,22 @@ export function leerAviso(c: Correo, titular: string): Lectura {
     if (/^Pagar tarjetas propias/i.test(operacion)) return armar('bbva-tarjeta', cargado, 'Pago de mi tarjeta', { propia: true, terminacion: digitos('Cuenta de origen'), haciaTerminacion: digitos('N[uú]mero de tarjeta') });
     if (/^Transferencia a cuentas propias/i.test(operacion)) return armar('bbva-propia', cargado, 'Entre mis cuentas', { propia: true, terminacion: digitos('Cuenta de origen'), haciaTerminacion: digitos('Cuenta de destino') });
   }
-  return new RegExp(MONTO).test(t) && /N[uú]mero de operaci/i.test(t) ? 'desconocido' : 'ignorado';
+
+  if (origen === 'Lemon') {
+    const nombre = (datos: string) => entre(t, `${datos}: ?Nombre`, 'N\\S{1,2} de tel[eé]fono|CCI|Entidad|Mensaje');
+    if (/realizaste un env[ií]o exitoso de/i.test(t)) {
+      const para = nombre('Datos del destinatario');
+      return armar('lemon-envio', montoTras(t, 'realizaste un env[ií]o exitoso de'), para, { propia: mismaPersona(para, titular), haciaBanco: entre(t, 'Entidad', 'Mensaje|Otros detalles') });
+    }
+    if (/¡recibiste S\//i.test(t)) {
+      const quien = nombre('Datos de origen');
+      return armar('lemon-recibido', montoTras(t, '¡recibiste'), quien, { sentido: 'entra', propia: mismaPersona(quien, titular) });
+    }
+    // Lo que se recibe o se guarda en cripto no mueve soles; venderlo sí.
+    const venta = /Vendiste exitosamente (\w{2,10})\b.*?= ?(\d[\d,]*(?:\.\d+)?) PEN/i.exec(t);
+    if (venta) return armar('lemon-venta', convertir(aCentimos(venta[2]!), false), `Venta de ${venta[1]}`, { sentido: 'entra' });
+  }
+  return new RegExp(MONTO).test(t) && /(?:N[uú]mero de|ID de la) operaci/i.test(t) ? 'desconocido' : 'ignorado';
 }
 
 const CONOCIDOS: [RegExp, string][] = [

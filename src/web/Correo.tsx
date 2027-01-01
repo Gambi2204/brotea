@@ -27,7 +27,7 @@ export function DialogoCorreo({ cerrar, probar }: { cerrar: () => void; probar?:
 
 function Prueba({ probar, cerrar }: { probar: () => Promise<unknown>; cerrar: () => void }) {
   return <>
-    <p>Yape, BCP y BBVA te mandan un correo por casi cada operación. Brotea los lee y anota el movimiento por ti.</p>
+    <p>Yape, BCP, BBVA y Lemon te mandan un correo por casi cada operación. Brotea los lee y anota el movimiento por ti.</p>
     <p>Aquí puedes probarlo con siete avisos inventados: un pago que llega dos veces, un plineo a tu propia cuenta y uno que se parece a algo que ya anotaste.</p>
     <footer><button className="boton" onClick={async () => { await probar(); cerrar(); }}>Traer avisos de ejemplo</button></footer>
   </>;
@@ -59,7 +59,7 @@ function Conectar() {
   if (!x) return error ? <p role="alert" className="error">{error}</p> : <p>Cargando…</p>;
   return (
     <form noValidate onSubmit={async (e) => { e.preventDefault(); const d = await pedir('POST', { titular }) as { clave: string } | null; if (d) setClave(d.clave); }}>
-      <p>{!x.conectado ? 'Un script en tu propio Gmail envía a Brotea los avisos de Yape, BCP y BBVA. Brotea no entra a tu correo ni guarda el texto de los avisos.'
+      <p>{!x.conectado ? 'Un script en tu propio Gmail envía a Brotea los avisos de Yape, BCP, BBVA y Lemon. Brotea no entra a tu correo ni guarda el texto de los avisos.'
         : x.ultimo ? `Conectado. Última revisión con avisos: ${new Date(x.ultimo).toLocaleString('es-PE', { dateStyle: 'medium', timeStyle: 'short' })}.`
         : 'La clave está creada, pero todavía no llega ningún aviso.'}</p>
       <label>Tu nombre como figura en el banco<input id="titular" maxLength={80} value={titular} onChange={(e) => setTitular(e.target.value)} /></label>

@@ -9,7 +9,7 @@ import { REMITENTES, comparar, leerAviso, mismaPersona, nombrar, type Leido } fr
 const YO = 'Ana María Quispe Rojas';
 const RECIBIDO = Date.parse('2026-12-24T15:00:00Z');
 const leer = (de: string, cuerpo: string, recibido = RECIBIDO) => leerAviso({ id: 'x', de, asunto: '', cuerpo, recibido }, YO);
-const YAPE = 'YAPE Notificaciones <notificaciones@yape.pe>', BCP = 'notificaciones@notificacionesbcp.com.pe', BBVA = 'BBVA <procesos@bbva.com.pe>';
+const YAPE = 'YAPE Notificaciones <notificaciones@yape.pe>', BCP = 'notificaciones@notificacionesbcp.com.pe', BBVA = 'BBVA <procesos@bbva.com.pe>', LEMON = 'Lemon <notificaciones@lemoncash.com.ar>';
 
 describe('avisos', () => {
   const casos: [string, string, string, Partial<Leido>][] = [
@@ -36,13 +36,24 @@ describe('avisos', () => {
     ['QR', BBVA, 'Has realizado con éxito la operación: Pagar con QR Importe pagado S/ 9.43 [](#) Fecha de la operación 24 de diciembre, 2026 Comercio TAMBO CENTRO-C9 Forma de pago VISA', { aviso: 'bbva-qr', centimos: 943, detalle: 'Tambo Centro-C9' }],
     ['servicio BBVA', BBVA, 'Has realizado con éxito la operación: Pagar servicio Importe pagado S/ 13.00------- | Importe cargado | S/ 13.00 | Fecha y hora de la operación 23 diciembre, 2026 11:34 Nombre de servicio PLIN METROP Descripción', { centimos: 1300, detalle: 'Metrop' }],
     ['tarjeta', BBVA, 'Has realizado con éxito la operación: Pagar tarjetas propias Importe transferido US$ 11.00 Importe cargado S/ 44.00 Tipo de cambio US$ 4.0000', { centimos: 4400, propia: true, aproximado: false }],
+    ['envío de Lemon', LEMON, '| *Realizaste un envío de soles* | Ana Maria Quispe Rojas, ¡realizaste un envío exitoso de S/ 1,006.5000!: | A continuación, los detalles de la operación: | *Datos del destinatario: * |\n\n* Nombre: LUIS SOTO MENDOZA\n* N° de teléfono: +51000000000\n* CCI: 00000000000000000000\n* Entidad: BCP\n* Mensaje:\n| *Otros detalles: * | * ID de la operación: 0',
+      { aviso: 'lemon-envio', origen: 'Lemon', sentido: 'sale', centimos: 100650, detalle: 'Luis Soto Mendoza', propia: false, fecha: '2026-12-24' }],
+    ['envío de Lemon a mi BCP', LEMON, '¡realizaste un envío exitoso de S/ 7.1900!: Datos del destinatario: Nombre: ANA MARIA QUISPE ROJAS CCI: 0 Entidad: BCP Mensaje: Otros detalles: ID de la operación: 0', { centimos: 719, propia: true, haciaBanco: 'BCP' }],
+    ['recibido en Lemon', LEMON, 'Ana Maria Quispe Rojas, ¡recibiste S/ 83.8000!: A continuación, los detalles de la operación: Datos de origen: Nombre: LUIS SOTO MENDOZA CCI: 0 Entidad: BBVA Mensaje: N/A', { aviso: 'lemon-recibido', sentido: 'entra', centimos: 8380, detalle: 'Luis Soto Mendoza', propia: false }],
+    ['venta en Lemon', LEMON, '¡Vendiste Crypto! *Ana*, ¡Vendiste exitosamente *WLD*! Te dejamos los detalles de la operación: | *Monto:* | *$1.5 WLD = 4.3271 PEN* | *Fecha* | Jueves, 24 diciembre, 2026. 10:00:00 | *Comisión: * | PEN 0.0195', { sentido: 'entra', centimos: 433, detalle: 'Venta de WLD', fecha: '2026-12-24' }],
   ];
   it.each(casos)('%s', (_, de, cuerpo, esperado) => expect(leer(de, cuerpo)).toMatchObject(esperado));
 
   it('ignora lo que no es un movimiento y otros remitentes', () => {
     expect(leer(BBVA, 'Tu compra ha sido rechazada. Has realizado el siguiente consumo: Comercio Google One Monto 17.77')).toBe('ignorado');
     expect(leer(YAPE, 'El crédito que solicitaste ya se encuentra disponible. Monto solicitado S/ 777.00')).toBe('ignorado');
+    expect(leer(LEMON, '¡Recibiste WLD! Monto 1,5 WLD Fecha Jueves, 24 diciembre, 2026 ID de la operacion 0')).toBe('ignorado');
     expect(leer('notificaciones@yape.pe <otro@malo.com>', casos[0]![2])).toBe('ignorado');
+  });
+  it('un envío de Lemon a mi cuenta del BCP llega a esa cuenta', () => {
+    const c = (id: string, banco: string, x = {}) => ({ id, banco, tipo: 'debito', terminaciones: [], yape: false, ahorro: false, ...x }) as unknown as Cuenta;
+    const l = leer(LEMON, '¡realizaste un envío exitoso de S/ 7.0000!: Datos del destinatario: Nombre: ANA MARIA QUISPE ROJAS CCI: 0 Entidad: BCP Mensaje:') as Leido;
+    expect(ubicar(l, [c('l', 'Lemon'), c('b', 'BCP'), c('w', 'BCP', { ahorro: true })])).toEqual({ cuenta: 'l', destino: 'b' });
   });
   it('avisa si no reconoce una operación', () => expect(leer(BBVA, 'Operación nueva Importe S/ 5.00 Número de operación 1')).toBe('desconocido'));
   it('una fecha rara cede ante la de llegada', () => expect(leer(BBVA, 'Plineaste S/ 20 a Luis Soto Detalles de tu plineo Fecha y hora: 24 de diciembre, 2036')).toMatchObject({ fecha: '2026-12-24' }));
@@ -71,6 +82,8 @@ describe('script de Gmail', () => {
     const correos = [
       { id: 'c', internalDate: '3000', de: BBVA, asunto: 'Constancia de operación transferencia PLIN', html: '<style>x{}</style><p>Plineaste S/&nbsp;5 a Pe&ntilde;a</p>' },
       { id: 'b', internalDate: '2000', de: BCP, asunto: 'Envío Automático - Constancia de Envío de OTP - BCP', html: '000000' },
+      { id: 'e', internalDate: '2500', de: 'notificaciones@lemoncash.com.ar', asunto: 'Inicia sesión en Lemon - 24/12/2026', html: 'enlace' },
+      { id: 'd', internalDate: '2400', de: 'notificaciones@lemoncash.com.ar', asunto: 'Enviaste S/ 5 💸', html: 'Lemon' },
       { id: 'a', internalDate: '1000', de: 'procesos@bbva.com.pe <x@malo.com>', asunto: 'consumo', html: 'x' },
     ];
     const enviados: any[] = [], memoria: Record<string, string> = {}, tareas: string[] = [];
@@ -95,7 +108,7 @@ describe('script de Gmail', () => {
   it('envía solo movimientos, nunca códigos de seguridad', () => {
     const x = correrlo();
     x.entorno.conectar();
-    expect(x.enviados).toEqual([{ id: 'c', de: BBVA, asunto: 'Constancia de operación transferencia PLIN', cuerpo: 'Plineaste S/ 5 a Peña', recibido: 3000 }]);
+    expect(x.enviados).toEqual([{ id: 'd', de: 'notificaciones@lemoncash.com.ar', asunto: 'Enviaste S/ 5 💸', cuerpo: 'Lemon', recibido: 2400 }, { id: 'c', de: BBVA, asunto: 'Constancia de operación transferencia PLIN', cuerpo: 'Plineaste S/ 5 a Peña', recibido: 3000 }]);
     expect(x.memoria.DESDE).toBe('3000');
     expect(x.tareas).toEqual(['revisar']);
     expect([...x.entorno.R]).toEqual(Object.keys(REMITENTES));
