@@ -62,7 +62,7 @@ export function FormMovimiento({ actual, rapido, problema, cuentas, hoy, ejecuta
   // Lo que se anota a mano suele ser efectivo: lo demás llega por correo.
   const [cuenta, setCuenta] = useState(actual ? actual.cuenta ?? '' : ((rapido && cuentas.find((c) => c.yape)) || cuentas.find((c) => c.tipo === 'efectivo'))?.id ?? '');
   const [destino, setDestino] = useState(actual?.destino ?? '');
-  const pasa = categoria === PROPIA && sentido === 'sale';
+  const pasa = categoria === PROPIA;
   const { alEnviar, ocupado, error } = useEnvio(() => {
     const centimos = leerMonto(monto);
     if (!centimos) return 'Escribe un monto, por ejemplo 12.50';
@@ -85,7 +85,7 @@ export function FormMovimiento({ actual, rapido, problema, cuentas, hoy, ejecuta
         </div>
         {cuentas.length > 0 && <div className={pasa ? 'dos' : ''}>
           <Eleccion id="cuenta" etiqueta={sentido === 'sale' ? '¿De qué cuenta salió?' : '¿A qué cuenta entró?'} valor={cuenta} cambiar={setCuenta} cuentas={cuentas} />
-          {pasa && <Eleccion id="destino" etiqueta="¿A cuál pasó?" valor={destino} cambiar={setDestino} cuentas={cuentas.filter((c) => c.id !== cuenta)} />}
+          {pasa && <Eleccion id="destino" etiqueta={sentido === 'sale' ? '¿A cuál pasó?' : '¿De cuál salió?'} valor={destino} cambiar={setDestino} cuentas={cuentas.filter((c) => c.id !== cuenta)} />}
         </div>}
         {error}
         <footer>

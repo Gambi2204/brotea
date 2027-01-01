@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { CATEGORIAS, PROPIA, dinero, moverMes, type Cuenta as CuentaPropia, type Dudoso, type Estado, type Logro, type Movimiento, type Sentido } from '../compartido/dominio';
+import { CATEGORIAS, PROPIA, dinero, moverMes, sumarDias, type Cuenta as CuentaPropia, type Dudoso, type Estado, type Logro, type Movimiento, type Sentido } from '../compartido/dominio';
+import { faltaOrigen } from '../compartido/cuentas';
 import { DialogoCorreo } from './Correo';
 import { Cuentas, FormCuenta } from './Cuentas';
 import { ErrorPedido, enviar, type Pedir } from './cliente';
@@ -24,12 +25,14 @@ const vistaActual = (): Vista => VISTAS.find(([v]) => v === location.hash.slice(
 const nombreCategoria = (s: Sentido, c: string | null) => (c ? CATEGORIAS[s][c] ?? c : 'Por clasificar');
 const tituloDe = (m: Movimiento) => m.detalle || (m.sentido === 'sale' ? 'Gasto sin detalle' : 'Ingreso sin detalle');
 
-function Fila({ m, hoy, abrir, cuentas, local }: { local?: Local; cuentas: CuentaPropia[]; m: Movimiento; hoy: string; abrir: () => void }) {
+function Fila({ m, hoy, abrir, cuentas, local, entre }: { /** Los demás movimientos, para avisar si a un pase le falta la cuenta de origen. */ entre?: Movimiento[]; local?: Local; cuentas: CuentaPropia[]; m: Movimiento; hoy: string; abrir: () => void }) {
   const espera = local?.porEnviar.find((p) => p.movimiento.id === m.id);
-  const de = cuentas.find((c) => c.id === m.cuenta)?.nombre, a = cuentas.find((c) => c.id === m.destino)?.nombre;
+  const suya = cuentas.find((c) => c.id === m.cuenta)?.nombre, otra = cuentas.find((c) => c.id === m.destino)?.nombre;
+  const [de, a] = m.sentido === 'entra' && otra ? [otra, suya] : [suya, otra];
+  const falta = entre && cuentas.length > 1 && m.fecha >= sumarDias(hoy, -7) && faltaOrigen(m, entre);
   return (
     <li><button className="mov" onClick={abrir}>
-      <span><b>{tituloDe(m)}</b><small><i className={m.categoria ? '' : 'falta'}>{nombreCategoria(m.sentido, m.categoria)}</i>{de && `, ${de}`}{a && ` a ${a}`}{espera && <>, <i className={espera.error ? 'falta' : ''}>{espera.error ? 'no se pudo sincronizar' : 'por sincronizar'}</i></>}</small></span>
+      <span><b>{tituloDe(m)}</b><small><i className={m.categoria ? '' : 'falta'}>{nombreCategoria(m.sentido, m.categoria)}</i>{de && `, ${de}`}{a && ` a ${a}`}{falta && <>, <i className="falta">¿de cuál salió?</i></>}{espera && <>, <i className={espera.error ? 'falta' : ''}>{espera.error ? 'no se pudo sincronizar' : 'por sincronizar'}</i></>}</small></span>
       <span><b className={m.sentido === 'entra' ? 'mas-plata' : ''}>{m.sentido === 'entra' ? '+' : '-'}{dinero(m.centimos)}</b><small>{fechaCorta(m.fecha, hoy)}</small></span>
     </button></li>
   );
@@ -62,8 +65,8 @@ function Clasificar({ e, ejecutar, abrir, resolver, traer }: { resolver: (d: Dud
   const destinos = e.cuentas.filter((c) => c.id !== m.cuenta);
   const elegir = async (c: string, destino?: string) => {
     if (ocupado) return;
-    // Para mover los dos saldos hace falta saber a cuál de sus cuentas pasó.
-    if (c === PROPIA && m.sentido === 'sale' && !pasa && destinos.length && !m.destino) return setPasa(true);
+    // Para mover los dos saldos hace falta saber cuál es la otra cuenta.
+    if (c === PROPIA && !pasa && destinos.length && !m.destino) return setPasa(true);
     setOcupado(true);
     await ejecutar(m, c, recordar && Boolean(m.clave), destino);
     setPasa(false); setElegido(null); setRecordar(true); setOcupado(false);
@@ -71,7 +74,7 @@ function Clasificar({ e, ejecutar, abrir, resolver, traer }: { resolver: (d: Dud
   return (
     <div className="clasificar">
       <section className="tarjeta" aria-live="polite">
-        <h1 className={m.sentido}>{pasa ? '¿A cuál pasó?' : m.sentido === 'sale' ? '¿En qué se fue?' : '¿De dónde vino?'}</h1>
+        <h1 className={m.sentido}>{pasa ? (m.sentido === 'sale' ? '¿A cuál pasó?' : '¿De cuál salió?') : m.sentido === 'sale' ? '¿En qué se fue?' : '¿De dónde vino?'}</h1>
         <p className={`grande ${m.sentido}`}>{dinero(m.centimos)}</p>
         <p><b>{tituloDe(m)}</b><br />{fechaCorta(m.fecha, e.hoy)}{m.origen !== 'manual' && `, por ${m.origen}`}</p>
         {pasa ? <div className="opciones">{destinos.map((c) => <button key={c.id} disabled={ocupado} onClick={() => elegir(PROPIA, c.id)}>{c.nombre}</button>)}
@@ -255,14 +258,14 @@ export function App({ pedir, olvidar, reiniciar, traerCorreos, salir }: { /** Bo
               {faltan > 0 && <a className="llamado" href="#clasificar"><span><b>{faltan === 1 ? '1 movimiento' : `${faltan} movimientos`} por revisar</b>Un toque y listo</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5L16 12L9 19" /></svg></a>}
               <Cuentas cuentas={e.cuentas} sinCuenta={e.sinCuenta} ejecutar={ejecutar} abrir={(x) => setVentana({ tipo: 'cuenta', id: x })} />
               <div className="titulo"><h2>Últimos movimientos</h2><button className="enlace" onClick={() => setVentana({ tipo: 'correo' })}>{reiniciar ? 'Traer del correo' : 'Conectar avisos'}</button></div>
-              {e.movimientos.length === 0 ? <p>Todavía no hay movimientos en este mes.</p> : <ul className="lista">{e.movimientos.slice(0, 7).map((m) => <Fila key={m.id} m={m} local={e.local} cuentas={e.cuentas} hoy={e.hoy} abrir={() => setVentana({ tipo: 'movimiento', id: m.id })} />)}</ul>}
+              {e.movimientos.length === 0 ? <p>Todavía no hay movimientos en este mes.</p> : <ul className="lista">{e.movimientos.slice(0, 7).map((m) => <Fila key={m.id} m={m} entre={e.movimientos} local={e.local} cuentas={e.cuentas} hoy={e.hoy} abrir={() => setVentana({ tipo: 'movimiento', id: m.id })} />)}</ul>}
               {e.movimientos.length > 7 && <a className="enlace" href="#movimientos">Ver los {e.movimientos.length} del mes</a>}
             </div>
           </div>
         </>}
         {vista === 'clasificar' && <div className="ancho angosto"><Clasificar e={e} resolver={resolver} traer={() => setVentana({ tipo: 'correo' })} ejecutar={clasificar} abrir={(x) => setVentana({ tipo: 'movimiento', id: x })} /></div>}
         {vista === 'movimientos' && <div className="ancho angosto"><Meses e={e} cambiar={setMes} />
-          {e.movimientos.length === 0 ? <p>No hay movimientos en este mes.</p> : <ul className="lista">{e.movimientos.map((m) => <Fila key={m.id} m={m} local={e.local} cuentas={e.cuentas} hoy={e.hoy} abrir={() => setVentana({ tipo: 'movimiento', id: m.id })} />)}</ul>}
+          {e.movimientos.length === 0 ? <p>No hay movimientos en este mes.</p> : <ul className="lista">{e.movimientos.map((m) => <Fila key={m.id} m={m} entre={e.movimientos} local={e.local} cuentas={e.cuentas} hoy={e.hoy} abrir={() => setVentana({ tipo: 'movimiento', id: m.id })} />)}</ul>}
         </div>}
         {vista === 'pagos' && <Pagos e={e} abrir={setVentana} ejecutar={ejecutar} />}
         <p className="ancho pie">{reiniciar

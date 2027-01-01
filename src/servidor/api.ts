@@ -139,9 +139,9 @@ export function crearApi({ persona, hoy }: Opciones) {
   const fijarSaldos = async (a: Almacen, ids: string[], ahora: string, cambio: Partial<Cuenta> = {}) => {
     for (const { actual, ...c } of (await verCuentas(a)).filter((x) => ids.includes(x.id))) await a.cambiarCuenta({ ...c, ...cambio, saldo: actual, desde: ahora });
   };
-  /** Solo acepta cuentas de la misma persona; el destino solo tiene sentido al pasar dinero entre ellas. */
-  const revisarCuentas = async (a: Almacen, m: { sentido: Sentido; categoria: string | null; cuenta: string | null; destino: string | null }) => {
-    const destino = m.categoria === PROPIA && m.sentido === 'sale' && m.destino !== m.cuenta ? m.destino : null;
+  /** Solo acepta cuentas de la misma persona; la otra cuenta solo tiene sentido al pasar dinero entre ellas. */
+  const revisarCuentas = async (a: Almacen, m: { categoria: string | null; cuenta: string | null; destino: string | null }) => {
+    const destino = m.categoria === PROPIA && m.destino !== m.cuenta ? m.destino : null;
     if (m.cuenta || destino) {
       const ids = (await a.cuentas()).map((c) => c.id);
       if ([m.cuenta, destino].some((x) => x && !ids.includes(x))) throw new ErrorApi(400, 'Esa cuenta ya no existe');

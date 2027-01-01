@@ -14,16 +14,24 @@ function posterior(m: Movimiento, c: { desde: string }): boolean {
   return m.fecha > dia || (m.fecha === dia && m.creado > c.desde);
 }
 
+/** Si los dos movimientos pueden ser la salida y la llegada del mismo pase entre cuentas propias. */
+const esElOtroLado = (m: Movimiento, o: Movimiento) => o.sentido !== m.sentido && o.centimos === m.centimos
+  && Math.abs(diasEntre(o.fecha, m.fecha)) <= 1 && (!o.destino || o.destino === m.cuenta);
+
+/** Llegó dinero de otra cuenta propia y no se sabe de cuál, así que a esa no se le descontó. */
+export const faltaOrigen = (m: Movimiento, movimientos: Movimiento[]) => m.sentido === 'entra' && m.categoria === PROPIA && Boolean(m.cuenta) && !m.destino
+  && m.aviso !== 'bcp-wardadito' && !movimientos.some((o) => o.categoria === PROPIA && o.cuenta && o.cuenta !== m.cuenta && esElOtroLado(m, o));
+
 /** Céntimos que hay ahora. En una tarjeta de crédito, negativo es deuda. */
 export function saldoActual(c: Cuenta, movimientos: Movimiento[]): number {
   const cuentan = movimientos.filter((m) => posterior(m, c));
   let total = c.saldo;
   for (const m of cuentan) if (m.cuenta === c.id) total += m.sentido === 'entra' ? m.centimos : -m.centimos;
-  // Un pase entre cuentas puede avisarse al salir y al llegar: si ya se contó la llegada, no se suma otra vez.
-  const llegadas = cuentan.filter((m) => m.cuenta === c.id && m.sentido === 'entra' && m.categoria === PROPIA);
+  // Un pase entre cuentas puede avisarse al salir y al llegar: si el otro aviso ya se contó, no se mueve otra vez.
+  const avisados = cuentan.filter((m) => m.cuenta === c.id && m.categoria === PROPIA);
   for (const m of cuentan) if (m.destino === c.id) {
-    const i = llegadas.findIndex((l) => l.centimos === m.centimos && Math.abs(diasEntre(l.fecha, m.fecha)) <= 1);
-    if (i >= 0) llegadas.splice(i, 1); else total += m.centimos;
+    const i = avisados.findIndex((o) => esElOtroLado(m, o));
+    if (i >= 0) avisados.splice(i, 1); else total += m.sentido === 'sale' ? m.centimos : -m.centimos;
   }
   return total;
 }

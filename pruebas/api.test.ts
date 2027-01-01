@@ -218,6 +218,18 @@ describe.each([['D1', nuevoD1], ['memoria', async () => new AlmacenMemoria()]] a
     await pedir('POST', `/movimientos/${m.id}/clasificar`, { categoria: 'comida', recordar: false });
     expect((await estado()).movimientos[0]).toMatchObject({ destino: null });
   });
+  it('un ingreso entre mis cuentas descuenta de la que salió', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.parse('2026-12-28T15:00:00Z') });
+    const a = await crear({ monto: 1000 }), b = await crear({ nombre: 'B', banco: 'BBVA', monto: 9000 });
+    vi.setSystemTime(Date.parse('2026-12-30T15:00:00Z'));
+    const m = (await pedir('POST', '/movimientos', gasto({ sentido: 'entra', centimos: 500, categoria: 'propia', cuenta: a }))).datos.movimiento;
+    const saldos = async () => Object.fromEntries((await estado()).cuentas.map((c) => [c.id, c.actual]));
+    const antes = await saldos();
+    await pedir('PUT', `/movimientos/${m.id}`, { ...gasto({ sentido: 'entra', centimos: 500, categoria: 'propia', cuenta: a }), destino: b });
+    expect((await estado()).movimientos[0]).toMatchObject({ cuenta: a, destino: b });
+    expect(await saldos()).toEqual({ ...antes, [b]: antes[b]! - 500 });
+    vi.useRealTimers();
+  });
   it('los avisos importados caen en su cuenta', async () => {
     const bcp = await crear({ yape: true }), bbva = await crear({ nombre: 'BBVA', banco: 'BBVA' });
     await importar(almacen, avisosDeEjemplo(Date.parse(`${HOY}T20:00:00Z`)), TITULAR);

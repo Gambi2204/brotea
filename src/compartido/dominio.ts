@@ -12,7 +12,7 @@ export interface Movimiento {
   doble: string | null;
   /** Cuenta de la que sale o a la que entra; null si no se sabe. */
   cuenta: string | null;
-  /** Cuenta propia a la que pasó, cuando es "entre mis cuentas". */
+  /** La otra cuenta propia, cuando es "entre mis cuentas": a la que pasó o, si es un ingreso, de la que salió. */
   destino: string | null;
   /** Últimos 4 dígitos que trae el aviso. */
   terminacion: string | null;
