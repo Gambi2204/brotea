@@ -34,11 +34,16 @@ export function ubicar(l: Leido, cuentas: Cuenta[]): { cuenta: string | null; de
   const conYape = cuentas.find((c) => c.yape) ?? unica(cuentas.filter((c) => c.banco === 'Yape'));
   const delBanco = cuentas.filter((c) => c.banco === l.origen);
   const porDigitos = (t: string | null) => (t ? unica(delBanco.filter((c) => c.terminaciones.includes(t))) : null);
-  const debito = delBanco.filter((c) => c.tipo === 'debito');
+  const debitos = delBanco.filter((c) => c.tipo === 'debito'), ahorro = debitos.filter((c) => c.ahorro);
+  // Si hay una cuenta de uso diario y otra de ahorro en el mismo banco, los avisos son de la primera.
+  const debito = ahorro.length < debitos.length ? debitos.filter((c) => !c.ahorro) : debitos;
+  // El retiro de un wardadito sale del ahorro y entra a la cuenta de siempre.
+  const diaria = unica(debito) ?? debito.find((c) => c.yape);
+  if (l.aviso === 'bcp-wardadito' && debito !== debitos && unica(ahorro) && diaria) return { cuenta: ahorro[0]!.id, destino: diaria.id };
   const conTarjeta = l.aviso === 'bbva-consumo' || l.aviso === 'bbva-qr' || l.aviso === 'app-consumo';
 
   const cuenta = l.origen === 'Yape' ? conYape
-    : porDigitos(l.terminacion) ?? unica(conTarjeta ? delBanco : debito) ?? (l.aviso === 'bcp-yapeo-recibido' ? debito.find((c) => c.yape) ?? null : null);
+    : porDigitos(l.terminacion) ?? unica(conTarjeta ? delBanco.filter((c) => !ahorro.includes(c) || debito === debitos) : debito) ?? (l.aviso === 'bcp-yapeo-recibido' ? debito.find((c) => c.yape) ?? null : null);
   const destino = !l.propia || l.sentido === 'entra' ? null
     : porDigitos(l.haciaTerminacion) ?? (l.aviso === 'bbva-tarjeta' ? unica(delBanco.filter((c) => c.tipo === 'credito')) : l.haciaYape ? conYape : null);
   return { cuenta: cuenta?.id ?? null, destino: destino && destino.id !== cuenta?.id ? destino.id : null };

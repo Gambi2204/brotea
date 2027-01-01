@@ -84,6 +84,13 @@ describe.each([['D1', nuevoD1], ['memoria', async () => new AlmacenMemoria()]] a
       expect((await pedir('POST', '/pagos', pago(x))).estado, JSON.stringify(x)).toBe(400);
     expect((await pedir('PUT', '/plan', { diasCobro: [0], apartarMetas: false })).estado).toBe(400);
   });
+  it('recuerda qué cuentas son de ahorro', async () => {
+    const c = { nombre: 'Lemon', banco: 'lemon', tipo: 'debito', monto: 3000, linea: null, terminaciones: [], yape: false, ahorro: true };
+    const { id } = (await pedir('POST', '/cuentas', c)).datos.cuenta;
+    expect((await estado()).cuentas).toMatchObject([{ banco: 'Lemon', ahorro: true }]);
+    await pedir('PUT', `/cuentas/${id}`, { ...c, monto: null, ahorro: false });
+    expect((await estado()).cuentas).toMatchObject([{ ahorro: false, actual: 3000 }]);
+  });
   it('al decir qué movimiento era, aprende a reconocerlo aunque se llame distinto', async () => {
     const { id } = (await pedir('POST', '/pagos', pago({ nombre: 'Alquiler', dia: 29 }))).datos.pago;
     const m = (await pedir('POST', '/movimientos', gasto({ detalle: 'Rosa Q.', centimos: 8000 }))).datos.movimiento.id;

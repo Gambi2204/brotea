@@ -34,7 +34,7 @@ export function Pagos({ e, abrir, ejecutar }: { e: Estado; abrir: (v: VentanaPag
           <p className={`grande ${x.libre < 0 ? 'sale' : x.libre > 0 ? 'entra' : ''}`}>{dinero(x.libre < 0 ? -x.libre : x.porDia)}</p>
           <p>{x.libre < 0 ? `para cubrir tus pagos ${plan.diasCobro!.length ? 'hasta que te paguen' : 'de este mes'}.` : `${x.dias === 1 ? 'Falta 1 día' : `Faltan ${x.dias} días`} ${hasta}.`}</p>
           <dl className="cuenta-clara">
-            <div><dt>Tienes en tus cuentas</dt><dd>{dinero(x.tienes)}</dd></div>
+            <div><dt>{e.cuentas.some((c) => c.ahorro) ? 'Tienes para gastar' : 'Tienes en tus cuentas'}</dt><dd>{dinero(x.tienes)}</dd></div>
             <div><dt>Pagos que faltan</dt><dd>{x.faltan > 0 && '-'}{dinero(x.faltan)}</dd></div>
             {x.metas > 0 && <div><dt>Ahorro de tus metas</dt><dd>-{dinero(x.metas)}</dd></div>}
             <div><dt>Disponible</dt><dd className={x.libre < 0 ? 'sale' : ''}>{dinero(x.libre)}</dd></div>

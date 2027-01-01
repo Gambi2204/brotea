@@ -109,7 +109,7 @@ describe('script de Gmail', () => {
 
 describe('cuenta de cada aviso', () => {
   const cuenta = (id: string, banco: string, tipo: Cuenta['tipo'] = 'debito', mas: Partial<Cuenta> = {}): Cuenta =>
-    ({ id, banco, nombre: id, tipo, saldo: 0, linea: null, terminaciones: [], yape: false, desde: '', creado: '', ...mas });
+    ({ id, banco, nombre: id, tipo, saldo: 0, linea: null, terminaciones: [], yape: false, ahorro: false, desde: '', creado: '', ...mas });
   const mias = [cuenta('bcp', 'BCP', 'debito', { yape: true }), cuenta('bbva', 'BBVA', 'debito', { terminaciones: ['0001'] }), cuenta('credito', 'BBVA', 'credito', { terminaciones: ['0002'] })];
   const donde = (de: string, texto: string, cuentas = mias) => ubicar(leer(de, texto) as Leido, cuentas);
   const consumo = (t: string) => `Has realizado el siguiente consumo: Comercio: TAMBO Monto: 9.43 Moneda: PEN Fecha: 24/12/2026 Este se cargará a tu tarjeta terminada en *${t} Si no hiciste`;
@@ -132,6 +132,13 @@ describe('cuenta de cada aviso', () => {
   });
   it('pagar la tarjeta pasa del débito al crédito', () =>
     expect(donde(BBVA, 'Has realizado con éxito la operación: Pagar tarjetas propias Importe cargado S/ 44.00 Cuenta de origen • 0001 Número de tarjeta • 0002 Recuerda')).toEqual({ cuenta: 'bbva', destino: 'credito' }));
+  it('con un ahorro en el mismo banco, los avisos siguen siendo de la cuenta diaria y el retiro pasa de uno a otra', () => {
+    const conAhorro = [...mias, cuenta('warda', 'BCP', 'debito', { ahorro: true })];
+    const retiro = 'Realizaste un retiro de S/ 50.00 en tu wardadito Viaje . Fecha y hora 24 de diciembre de 2026 - 11:05:19 Origen Wardadito Viaje Destino AHOR.';
+    expect(donde(BCP, 'Recibiste un yapeo de S/ 5.00 Enviado por LUIS SOTO Número de operación 1', conAhorro).cuenta).toBe('bcp');
+    expect(donde(BCP, retiro, conAhorro)).toEqual({ cuenta: 'warda', destino: 'bcp' });
+    expect(donde(BCP, retiro)).toEqual({ cuenta: 'bcp', destino: null });
+  });
   it('entre mis cuentas del mismo banco usa las dos terminaciones', () => {
     const dos = [cuenta('a', 'BCP', 'debito', { terminaciones: ['0003'] }), cuenta('b', 'BCP', 'debito', { terminaciones: ['0004'] })];
     expect(donde(BCP, 'Realizaste una transferencia de S/ 10.00 desde tu Cuenta digital. Operación realizada Transferencia entre mis cuentas Enviado a **** 0004 Desde Cuenta digital **** 0003 Enviado a Cuenta digital **** 0004', dos)).toEqual({ cuenta: 'a', destino: 'b' });

@@ -92,7 +92,7 @@ export function calcular(f: Fijos, cuentas: CuentaVista[], ahorrado: number, hoy
   }
   const orden = (a: Cuota, b: Cuota) => a.fecha.localeCompare(b.fecha) || a.pago.nombre.localeCompare(b.pago.nombre);
   const suma = (xs: number[]) => xs.reduce((s, x) => s + x, 0);
-  const tienes = suma(cuentas.filter((c) => c.tipo !== 'credito').map((c) => c.actual));
+  const tienes = suma(cuentas.filter((c) => c.tipo !== 'credito' && !c.ahorro).map((c) => c.actual));
   const faltan = suma(antes.filter((c) => !c.conTarjeta).map((c) => c.centimos)), metas = f.plan.apartarMetas ? ahorrado : 0;
   const libre = tienes - faltan - metas;
   return { cobro, dias, tienes, faltan, metas, libre, porDia: Math.max(0, Math.floor(libre / dias)), antes: antes.sort(orden), despues: despues.sort(orden), pagadas: pagadas.sort(orden) };

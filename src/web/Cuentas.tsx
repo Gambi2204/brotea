@@ -12,13 +12,14 @@ export function Cuentas({ cuentas, sinCuenta, abrir, ejecutar }: { cuentas: Cuen
     </section>
   );
   const suma = (cs: CuentaVista[]) => cs.reduce((s, c) => s + c.actual, 0);
-  const tarjetas = cuentas.filter((c) => c.tipo === 'credito'), tienes = suma(cuentas.filter((c) => c.tipo !== 'credito')), debes = -suma(tarjetas);
+  const tarjetas = cuentas.filter((c) => c.tipo === 'credito'), tienes = suma(cuentas.filter((c) => c.tipo !== 'credito' && !c.ahorro)), ahorro = cuentas.filter((c) => c.ahorro), debes = -suma(tarjetas);
   const duda = sinCuenta[0];
   return (
     <section className="cuentas">
       <div className="titulo"><h2>Mis cuentas</h2><button className="enlace" onClick={() => abrir()}>Agregar</button></div>
-      <dl className="cifras dos">
-        <div><dt>Tienes</dt><dd className={tienes < 0 ? 'sale' : 'entra'}>{dinero(tienes)}</dd></div>
+      <dl className={`cifras ${ahorro.length && tarjetas.length ? 'tres' : 'dos'}`}>
+        <div><dt>{ahorro.length ? 'Para gastar' : 'Tienes'}</dt><dd className={tienes < 0 ? 'sale' : 'entra'}>{dinero(tienes)}</dd></div>
+        {ahorro.length > 0 && <div><dt>Ahorro e inversión</dt><dd>{dinero(suma(ahorro))}</dd></div>}
         {tarjetas.length > 0 && <div><dt>Debes en tarjetas</dt><dd className={debes > 0 ? 'sale' : ''}>{dinero(Math.max(0, debes))}</dd></div>}
       </dl>
       {duda && <div className="duda" key={duda.origen + duda.terminacion}>
@@ -30,7 +31,7 @@ export function Cuentas({ cuentas, sinCuenta, abrir, ejecutar }: { cuentas: Cuen
       <ul className="lista">{cuentas.map((c) => {
         const deuda = c.tipo === 'credito' && c.actual < 0;
         return <li key={c.id}><button className="mov" onClick={() => abrir(c.id)}>
-          <span><b>{c.nombre}</b><small>{[c.tipo === 'credito' ? 'Tarjeta de crédito' : c.nombre !== c.banco && c.banco, c.yape && 'con Yape'].filter(Boolean).join(', ') || (c.tipo === 'efectivo' ? 'Lo que llevas contigo' : 'Cuenta')}</small></span>
+          <span><b>{c.nombre}</b><small>{[c.tipo === 'credito' ? 'Tarjeta de crédito' : c.nombre !== c.banco && c.banco, c.yape && 'con Yape', c.ahorro && (c.nombre !== c.banco ? 'ahorro o inversión' : 'Ahorro o inversión')].filter(Boolean).join(', ') || (c.tipo === 'efectivo' ? 'Lo que llevas contigo' : 'Cuenta')}</small></span>
           <span><b className={c.actual < 0 ? 'sale' : ''}>{dinero(deuda ? -c.actual : c.actual)}</b>
             <small>{deuda ? 'de deuda' : c.tipo === 'credito' ? 'a favor' : ''}{c.linea !== null && `, ${c.linea + c.actual >= 0 ? `${dinero(c.linea + c.actual)} libres` : 'línea superada'}`}</small></span>
         </button></li>;
@@ -50,7 +51,7 @@ export function FormCuenta({ actual, cuentas, ejecutar, cerrar, otra }: { actual
   const [monto, setMonto] = useState(montoInicial);
   const [linea, setLinea] = useState(actual?.linea ? aTexto(actual.linea) : '');
   const [digitos, setDigitos] = useState(actual?.terminaciones.join(', ') ?? '');
-  const [yape, setYape] = useState(actual?.yape ?? false), [seguro, setSeguro] = useState(false), [ajustar, setAjustar] = useState(true);
+  const [yape, setYape] = useState(actual?.yape ?? false), [ahorro, setAhorro] = useState(actual?.ahorro ?? false), [seguro, setSeguro] = useState(false), [ajustar, setAjustar] = useState(true);
   const nuevo = leerSaldo(monto);
   const diferencia = actual && monto !== montoInicial && nuevo !== null && (actual.tipo === 'credito') === (tipo === 'credito') ? (tipo === 'credito' ? -nuevo : nuevo) - actual.actual : 0;
   const elBanco = nombreDeBanco(banco.trim()), propuesto = tipo === 'efectivo' ? 'Efectivo' : tipo === 'credito' && elBanco ? `${elBanco} crédito` : elBanco;
@@ -66,7 +67,7 @@ export function FormCuenta({ actual, cuentas, ejecutar, cerrar, otra }: { actual
     const terminaciones = tipo === 'efectivo' ? [] : digitos.split(/[\s,]+/).filter(Boolean);
     if (terminaciones.some((t) => !/^\d{4}$/.test(t))) return 'Pon solo los últimos 4 dígitos, nunca el número completo';
     return ejecutar(actual ? 'PUT' : 'POST', `/cuentas${actual ? `/${actual.id}` : ''}`,
-      { tipo, banco: elBanco, nombre: nombre.trim() || propuesto, monto: cuanto, linea: lineaC, terminaciones, yape: yape && tipo === 'debito', ajustar: ajustar && diferencia !== 0 },
+      { tipo, banco: elBanco, nombre: nombre.trim() || propuesto, monto: cuanto, linea: lineaC, terminaciones, yape: yape && tipo === 'debito', ahorro: ahorro && tipo === 'debito', ajustar: ajustar && diferencia !== 0 },
       actual ? 'Cambios guardados' : 'Cuenta agregada').then((ok) => (ok && despues(), ok));
   };
   const [seguir, setSeguir] = useState(false);
@@ -84,12 +85,16 @@ export function FormCuenta({ actual, cuentas, ejecutar, cerrar, otra }: { actual
         {tipo === 'credito' && <Monto id="linea" etiqueta="Línea de crédito total (opcional)" valor={linea} cambiar={setLinea} />}
         {tipo === 'debito' && elBanco !== 'Yape' && <label className="casilla"><input id="yape" type="checkbox" checked={yape} onChange={(e) => setYape(e.target.checked)} />
           <span>Mi Yape usa esta cuenta{yape && conYape && ` (ahora está en ${conYape.nombre})`}</span></label>}
+        {tipo === 'debito' && <label className="casilla"><input id="ahorro" type="checkbox" checked={ahorro} onChange={(e) => setAhorro(e.target.checked)} />
+          <span>Es para ahorrar o invertir: no la cuentes para gastar</span></label>}
         <div className={tipo === 'efectivo' ? '' : 'dos'}>
           <label>Nombre (opcional)<input id="nombre-cuenta" maxLength={40} value={nombre} onChange={(e) => setNombre(e.target.value)} placeholder={propuesto || 'Sueldo, ahorros...'} /></label>
           {tipo !== 'efectivo' && <label>Últimos 4 dígitos (opcional)<input id="digitos" inputMode="numeric" autoComplete="off" maxLength={40} value={digitos} onChange={(e) => setDigitos(e.target.value)} placeholder="1234" /></label>}
         </div>
-        {tipo !== 'efectivo' && elBanco && <p className="nota">{CON_AVISOS.includes(elBanco)
+        {tipo !== 'efectivo' && elBanco && <p className="nota">{CON_AVISOS.includes(elBanco) && !ahorro
           ? 'Si conectaste tus avisos, este saldo se actualiza solo. Si algo no llegó, corrige el monto y Brotea anota la diferencia.'
+          : ahorro && CON_AVISOS.includes(elBanco) ? 'Los bancos no suelen avisar cuando guardas dinero aquí. Anótalo como "Entre mis cuentas" o corrige el monto cuando quieras.'
+          : elBanco === 'Lemon' ? 'En Android, Brotea lee las notificaciones de Lemon cuando te envían soles. Lo que compres o vendas ahí no llega: corrige el monto cuando quieras.'
           : 'Todavía no leemos los correos de este banco. Anota sus movimientos a mano o corrige el monto cuando quieras: Brotea anota la diferencia.'}</p>}
         {error}
         <footer>

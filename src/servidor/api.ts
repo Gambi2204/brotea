@@ -38,7 +38,7 @@ const esquemaCuenta = z.object({
   monto: z.number().int().min(0).max(99_999_999_999).nullable(),
   linea: centimos.nullable(), terminaciones: z.array(terminacion).max(6), yape: z.boolean(),
   /** Al corregir el saldo, anotar la diferencia como un movimiento por clasificar. */
-  ajustar: z.boolean().default(false),
+  ajustar: z.boolean().default(false), ahorro: z.boolean().default(false),
 }).refine((c) => c.tipo === 'efectivo' || c.banco, 'Elige el banco o la app');
 const esquemaMeta = z.object({
   nombre: z.string().trim().min(1, 'Ponle un nombre a la meta').max(60),
@@ -60,7 +60,7 @@ const esquemaAporte = z.object({ centimos: z.number().int().refine((n) => n !== 
 /** Quita lo que no aplica a cada tipo de cuenta. */
 const ordenar = (d: Omit<z.infer<typeof esquemaCuenta>, 'monto' | 'ajustar'>) => ({
   ...d, banco: d.tipo === 'efectivo' ? '' : nombreDeBanco(d.banco), linea: d.tipo === 'credito' ? d.linea : null,
-  yape: d.yape && d.tipo === 'debito', terminaciones: d.tipo === 'efectivo' ? [] : [...new Set(d.terminaciones)],
+  yape: d.yape && d.tipo === 'debito', ahorro: d.ahorro && d.tipo === 'debito', terminaciones: d.tipo === 'efectivo' ? [] : [...new Set(d.terminaciones)],
 });
 
 class ErrorApi extends Error { constructor(public estado: 400 | 401 | 404 | 409, mensaje: string) { super(mensaje); } }

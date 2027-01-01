@@ -18,6 +18,8 @@ describe('notificaciones', () => {
     ['de mí', 'BBVA', 'Recibiste un plin de S/ 7 de Ana M Quispe R.', { propia: true, centimos: 700 }],
     ['abono sin nombre', 'BBVA', 'Se abonó en tu cuenta S/ 2,000.00', { sentido: 'entra', centimos: 200000, detalle: '' }],
     ['consumo', 'Banca Móvil BCP', 'Realizaste un consumo de S/ 8.40 en BODEGA ROSITA con tu tarjeta terminada en 0001', { aviso: 'app-consumo', sentido: 'sale', centimos: 840, detalle: 'Bodega Rosita', terminacion: '0001' }],
+    ['Lemon', 'Lemon Cash', 'Recibiste S/ 45 🙌 LUIS SOTO MENDOZA te envió dinero. Ya lo puedes encontrar en tu cuenta.', { aviso: 'app-recibido', origen: 'Lemon', sentido: 'entra', centimos: 4500, detalle: 'Luis Soto Mendoza', propia: false }],
+    ['Lemon, de mí y con más decimales', 'com.applemoncash', 'Recibiste S/ 1,045.5000 🙌 ANA MARIA QUISPE ROJAS te envió dinero.', { origen: 'Lemon', centimos: 104550, propia: true }],
     ['plineaste', 'Interbank', 'Plineaste S/ 5.00 a Rosa Flores', { origen: 'Interbank', sentido: 'sale', detalle: 'Rosa Flores' }],
   ];
   it.each(casos)('%s', (_, de, t, esperado) => expect(leer(de, t)).toMatchObject(esperado));
@@ -54,6 +56,12 @@ describe('desde el celular', () => {
     const r = await app.request('https://brotea.prueba/entrada/notificaciones', { method: 'POST', body: texto, headers: { Authorization: `Bearer ${clave}` } }, { BD: bd });
     return { estado: r.status, ...await r.json() as { resultado?: string } };
   };
+  it('lo que me envío a Lemon entra a esa cuenta, marcada como ahorro, sin contar como ingreso', async () => {
+    await bd.prepare("INSERT INTO cuenta (id, usuario_id, nombre, banco, tipo, saldo, terminaciones, yape, desde, creado, ahorro) VALUES ('lem', 'u', 'Lemon', 'Lemon', 'debito', 0, '[]', 0, '2026-01-01', 'x', 1)").run();
+    expect((await enviar('Lemon Cash\nRecibiste S/ 45 🙌\nANA MARIA QUISPE te envió dinero. Ya lo puedes encontrar en tu cuenta.')).resultado).toBe('nuevo');
+    expect(await bd.prepare("SELECT sentido, centimos, categoria, cuenta FROM movimiento WHERE cuenta = 'lem'").first()).toEqual({ sentido: 'entra', centimos: 4500, categoria: 'propia', cuenta: 'lem' });
+    await bd.prepare('DELETE FROM movimiento').run();
+  });
   it('anota una vez, aunque Android la repita, y no guarda el texto', async () => {
     vi.useFakeTimers({ toFake: ['Date'], now: Date.parse('2026-12-24T15:00:10Z') });
     const t = 'Yape\nConfirmación de Pago\nYape! Luis Soto te envió un pago por S/ 9. El cód. de seguridad es: 000';

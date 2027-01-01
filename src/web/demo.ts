@@ -15,7 +15,7 @@ const CUENTA: Record<string, string> = { BCP: 'cta-bcp', Yape: 'cta-bcp', BBVA: 
 function ejemplo(hoy: string): Datos {
   const d = datosVacios();
   const cuenta = (id: string, banco: string, nombre: string, tipo: TipoCuenta, soles: number, mas: Partial<Cuenta> = {}) => d.cuentas.push({
-    id, banco, nombre, tipo, saldo: Math.round(soles * 100), linea: null, terminaciones: [], yape: false, desde: new Date().toISOString(), creado: `2026-01-01T00:00:0${d.cuentas.length}Z`, ...mas,
+    id, banco, nombre, tipo, saldo: Math.round(soles * 100), linea: null, terminaciones: [], yape: false, ahorro: false, desde: new Date().toISOString(), creado: `2026-01-01T00:00:0${d.cuentas.length}Z`, ...mas,
   });
   cuenta('cta-bcp', 'BCP', 'BCP', 'debito', 1142.3, { yape: true });
   cuenta('cta-interbank', 'Interbank', 'Interbank', 'debito', 318.6);

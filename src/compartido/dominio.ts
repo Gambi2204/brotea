@@ -22,6 +22,8 @@ export interface Cuenta {
   id: string; nombre: string; banco: string; tipo: TipoCuenta;
   /** Lo que había en el momento "desde". La deuda de una tarjeta va en negativo. */
   saldo: number; linea: number | null; terminaciones: string[]; yape: boolean; desde: string; creado: string;
+  /** Para ahorrar o invertir: no cuenta para el gasto por día. */
+  ahorro: boolean;
 }
 export interface CuentaVista extends Cuenta { actual: number }
 export interface SinCuenta { origen: string; terminacion: string; n: number }
@@ -72,7 +74,7 @@ export const CATEGORIAS: Record<Sentido, Record<string, string>> = {
     suscripciones: 'Suscripciones', deudas: 'Deudas', otros: 'Otros', [PROPIA]: 'Entre mis cuentas',
   },
   entra: {
-    sueldo: 'Sueldo', proyectos: 'Proyectos', ventas: 'Ventas', apoyo: 'Apoyo familiar',
+    sueldo: 'Sueldo', proyectos: 'Proyectos', ventas: 'Ventas', apoyo: 'Apoyo familiar', inversiones: 'Inversiones',
     devolucion: 'Devolución', otros: 'Otros', [PROPIA]: 'Entre mis cuentas',
   },
 };

@@ -17,13 +17,15 @@ export async function importar(a: Almacen, correos: Correo[], titular: string, l
     vistos.add(c.id);
     const l = leer(c, titular);
     if (typeof l === 'string') { resultados.push({ id: c.id, resultado: l }); continue; }
+    const sitio = ubicar(l, cuentas);
     leidos.push({ correo: c.id, movimiento: {
-      id: crypto.randomUUID(), sentido: l.sentido, centimos: l.centimos, fecha: l.fecha,
+      // Con destino, el dinero sale de una cuenta propia hacia otra.
+      id: crypto.randomUUID(), sentido: sitio.destino ? 'sale' : l.sentido, centimos: l.centimos, fecha: l.fecha,
       detalle: l.aproximado ? `${l.detalle} (en dólares, monto aproximado)` : l.detalle, clave: claveDe(l.detalle),
       // Un monto aproximado se deja pendiente para que la persona lo revise.
       categoria: l.propia ? PROPIA : l.aproximado ? null : adivinar(l.sentido, l.detalle),
       origen: l.origen, creado: new Date(c.recibido).toISOString(), aviso: l.aviso, doble: null,
-      terminacion: l.terminacion, ...ubicar(l, cuentas),
+      terminacion: l.terminacion, ...sitio,
     } });
   }
 

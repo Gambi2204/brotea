@@ -15,7 +15,7 @@ Finanzas personales en soles. Tus gastos llegan desde los avisos del banco, los 
 
 ### Anota por ti
 
-- **Avisos del banco:** lee los correos de Yape, BCP y BBVA y, en Android, también sus notificaciones.
+- **Avisos del banco:** lee los correos de Yape, BCP y BBVA y, en Android, también sus notificaciones y las de Lemon.
 - **Clasificar con un toque:** recuerda cada comercio para la próxima vez.
 - **Sin repetidos:** si el banco avisa dos veces del mismo pago, queda uno. Si hay duda, te pregunta.
 

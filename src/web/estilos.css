@@ -105,6 +105,7 @@ input:not([type=checkbox]), select, .monto span { width: 100%; min-height: 48px;
 
 @media (min-width: 761px) and (max-width: 980px) { .cabecera .ancho { gap: 16px } nav a { padding-inline: 9px } nav a svg { display: none } }
 @media (max-width: 760px) {
+  .cifras.tres { grid-template-columns: 1fr 1fr }
   .cabecera .ancho { justify-content: space-between; height: 58px }
   nav { position: fixed; inset: auto 0 0; background: var(--alto); border-top: 1px solid var(--linea); padding: 6px 10px max(6px, env(safe-area-inset-bottom, 0px)); z-index: 4 }
   nav a { flex: 1; flex-direction: column; gap: 2px; font-size: 13px; padding: 6px 4px; position: relative } nav a[aria-current] { background: none; color: var(--verde) } nav em { position: absolute; top: 2px; left: calc(50% + 8px) }

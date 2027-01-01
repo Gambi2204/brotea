@@ -22,6 +22,11 @@ it('reparte lo que queda entre los días que faltan, sin lo que vence antes de c
   expect([x.antes.map((c) => c.fecha), x.despues.map((c) => c.fecha)]).toEqual([['2027-01-05'], ['2027-01-20']]);
 });
 
+it('lo ahorrado o invertido no cuenta para gastar', () => {
+  const lemon = { ...cuenta('l', 50_000), ahorro: true };
+  expect(calcular(fijos(), [cuenta('a', 10_000), lemon], 0, '2027-01-01').tienes).toBe(10_000);
+});
+
 it('lo que vence el mismo día del cobro también se descuenta', () => {
   expect(calcular(fijos({ pagos: [pago({ dia: 15 })] }), [cuenta('a', 10_000)], 0, '2027-01-02').faltan).toBe(9000);
 });
