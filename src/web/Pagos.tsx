@@ -37,6 +37,7 @@ export function Pagos({ e, abrir, ejecutar }: { e: Estado; abrir: (v: VentanaPag
             <div><dt>{e.cuentas.some((c) => c.ahorro) ? 'Tienes para gastar' : 'Tienes en tus cuentas'}</dt><dd>{dinero(x.tienes)}</dd></div>
             <div><dt>Pagos que faltan</dt><dd>{x.faltan > 0 && '-'}{dinero(x.faltan)}</dd></div>
             {x.metas > 0 && <div><dt>Ahorro de tus metas</dt><dd>-{dinero(x.metas)}</dd></div>}
+            {x.automatico > 0 && <div><dt>Ahorro automático</dt><dd>-{dinero(x.automatico)}</dd></div>}
             <div><dt>Disponible</dt><dd className={x.libre < 0 ? 'sale' : ''}>{dinero(x.libre)}</dd></div>
           </dl>
           <button className="enlace" onClick={() => abrir({ tipo: 'plan' })}>Cambiar cuándo me pagan</button>

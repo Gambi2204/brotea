@@ -109,7 +109,7 @@ describe('script de Gmail', () => {
 
 describe('cuenta de cada aviso', () => {
   const cuenta = (id: string, banco: string, tipo: Cuenta['tipo'] = 'debito', mas: Partial<Cuenta> = {}): Cuenta =>
-    ({ id, banco, nombre: id, tipo, saldo: 0, linea: null, terminaciones: [], yape: false, ahorro: false, desde: '', creado: '', ...mas });
+    ({ id, banco, nombre: id, tipo, saldo: 0, linea: null, terminaciones: [], yape: false, ahorro: false, automatico: null, desde: '', creado: '', ...mas });
   const mias = [cuenta('bcp', 'BCP', 'debito', { yape: true }), cuenta('bbva', 'BBVA', 'debito', { terminaciones: ['0001'] }), cuenta('credito', 'BBVA', 'credito', { terminaciones: ['0002'] })];
   const donde = (de: string, texto: string, cuentas = mias) => ubicar(leer(de, texto) as Leido, cuentas);
   const consumo = (t: string) => `Has realizado el siguiente consumo: Comercio: TAMBO Monto: 9.43 Moneda: PEN Fecha: 24/12/2026 Este se cargará a tu tarjeta terminada en *${t} Si no hiciste`;

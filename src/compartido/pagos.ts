@@ -66,7 +66,7 @@ export function sugerir(movimientos: Movimiento[], pagos: PagoFijo[], descartado
 
 export interface Cuota { pago: PagoFijo; mes: string; fecha: string; centimos: number; /** Se carga a una tarjeta de crédito: hoy no sale de las cuentas. */ conTarjeta: boolean; pagado?: Pagado }
 export interface Calculo {
-  cobro: string; dias: number; tienes: number; faltan: number; metas: number; libre: number; porDia: number;
+  cobro: string; dias: number; tienes: number; faltan: number; metas: number; /** Lo que se guardará solo hasta el cobro. */ automatico: number; libre: number; porDia: number;
   antes: Cuota[]; despues: Cuota[]; pagadas: Cuota[];
 }
 
@@ -94,6 +94,8 @@ export function calcular(f: Fijos, cuentas: CuentaVista[], ahorrado: number, hoy
   const suma = (xs: number[]) => xs.reduce((s, x) => s + x, 0);
   const tienes = suma(cuentas.filter((c) => c.tipo !== 'credito' && !c.ahorro).map((c) => c.actual));
   const faltan = suma(antes.filter((c) => !c.conTarjeta).map((c) => c.centimos)), metas = f.plan.apartarMetas ? ahorrado : 0;
-  const libre = tienes - faltan - metas;
-  return { cobro, dias, tienes, faltan, metas, libre, porDia: Math.max(0, Math.floor(libre / dias)), antes: antes.sort(orden), despues: despues.sort(orden), pagadas: pagadas.sort(orden) };
+  // Lo que se guardará solo hasta el cobro tampoco se puede gastar.
+  const automatico = dias * suma(cuentas.filter((c) => c.automatico?.diario && cuentas.some((o) => o.id === c.automatico!.cuenta && !o.ahorro)).map((c) => c.automatico!.diario!));
+  const libre = tienes - faltan - metas - automatico;
+  return { cobro, dias, tienes, faltan, metas, automatico, libre, porDia: Math.max(0, Math.floor(libre / dias)), antes: antes.sort(orden), despues: despues.sort(orden), pagadas: pagadas.sort(orden) };
 }

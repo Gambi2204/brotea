@@ -1,4 +1,4 @@
-import { saldoActual } from '../compartido/cuentas';
+import { conSaldo } from '../compartido/cuentas';
 import { claveDe, hoyEnLima, resumir, type Estado, type Movimiento } from '../compartido/dominio';
 import { ErrorPedido, type Pedir } from './cliente';
 
@@ -31,7 +31,9 @@ export function mezclar(e: Estado, porEnviar: PorEnviar[]): Estado {
     .sort((a, b) => b.fecha.localeCompare(a.fecha) || b.creado.localeCompare(a.creado));
   return {
     ...e, movimientos, resumen: { ...resumir(movimientos), separado: e.resumen.separado },
-    cuentas: e.cuentas.map((c) => ({ ...c, actual: saldoActual({ ...c, saldo: c.actual }, nuevos) })),
+    // Lo guardado cada día ya está en la copia: solo se suman los vueltos de lo nuevo.
+    cuentas: conSaldo(e.cuentas.map((c) => ({ ...c, saldo: c.actual, automatico: c.automatico ? { ...c.automatico, diario: null } : null })), nuevos, e.hoy)
+      .map((c, i) => ({ ...e.cuentas[i]!, actual: c.actual })),
   };
 }
 

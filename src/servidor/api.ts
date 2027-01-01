@@ -2,9 +2,9 @@ import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 import {
   CATEGORIAS, ETAPAS, PROPIA, claveDe, fechaValida, hoyEnLima, nivelDe, resumir, sumarDias, verMeta,
-  type Cuenta, type CuentaVista, type Estado, type Logro, type Meta, type Movimiento, type Sentido,
+  type Automatico, type Cuenta, type CuentaVista, type Estado, type Logro, type Meta, type Movimiento, type Sentido,
 } from '../compartido/dominio';
-import { nombreDeBanco, saldoActual } from '../compartido/cuentas';
+import { nombreDeBanco, conSaldo } from '../compartido/cuentas';
 import { HISTORIA, reconocer, sugerir, type PagoFijo } from '../compartido/pagos';
 import type { Almacen } from './almacen';
 
@@ -39,6 +39,10 @@ const esquemaCuenta = z.object({
   linea: centimos.nullable(), terminaciones: z.array(terminacion).max(6), yape: z.boolean(),
   /** Al corregir el saldo, anotar la diferencia como un movimiento por clasificar. */
   ajustar: z.boolean().default(false), ahorro: z.boolean().default(false),
+  /** Sin este dato, se queda como estaba. */
+  automatico: z.object({
+    cuenta: z.string().min(1).max(64), diario: z.number().int().min(1).max(100_000).nullable(), vuelto: z.number().int().min(10).max(10_000).nullable(),
+  }).refine((r) => r.diario || r.vuelto, 'Escribe cuánto se guarda al día o elige el redondeo').nullable().optional(),
 }).refine((c) => c.tipo === 'efectivo' || c.banco, 'Elige el banco o la app');
 const esquemaMeta = z.object({
   nombre: z.string().trim().min(1, 'Ponle un nombre a la meta').max(60),
@@ -58,7 +62,7 @@ const mesValido = (m: string) => fechaValida(`${m}-01`);
 const esquemaAporte = z.object({ centimos: z.number().int().refine((n) => n !== 0 && Math.abs(n) <= 99_999_999_999), fecha });
 
 /** Quita lo que no aplica a cada tipo de cuenta. */
-const ordenar = (d: Omit<z.infer<typeof esquemaCuenta>, 'monto' | 'ajustar'>) => ({
+const ordenar = (d: Omit<z.infer<typeof esquemaCuenta>, 'monto' | 'ajustar' | 'automatico'>) => ({
   ...d, banco: d.tipo === 'efectivo' ? '' : nombreDeBanco(d.banco), linea: d.tipo === 'credito' ? d.linea : null,
   yape: d.yape && d.tipo === 'debito', ahorro: d.ahorro && d.tipo === 'debito', terminaciones: d.tipo === 'efectivo' ? [] : [...new Set(d.terminaciones)],
 });
@@ -120,7 +124,20 @@ export function crearApi({ persona, hoy }: Opciones) {
     if (!cuentas.length) return [];
     const desde = cuentas.map((c) => hoyEnLima(new Date(c.desde))).sort()[0]!;
     const movimientos = await a.movimientosConCuenta(desde);
-    return cuentas.map((c) => ({ ...c, actual: saldoActual(c, movimientos) }));
+    return conSaldo(cuentas, movimientos, hoy());
+  };
+  const revisarAutomatico = async (a: Almacen, d: z.infer<typeof esquemaCuenta>, antes?: Cuenta): Promise<Automatico | null> => {
+    if (d.tipo !== 'debito' || !d.ahorro) return null;
+    if (d.automatico === undefined) return antes?.automatico ?? null;
+    const r = d.automatico, v = antes?.automatico;
+    if (!r) return null;
+    if (v && v.cuenta === r.cuenta && v.diario === r.diario && v.vuelto === r.vuelto) return v;
+    if (!(await a.cuentas()).some((c) => c.id === r.cuenta && c.id !== antes?.id && c.tipo === 'debito' && !c.ahorro)) throw new ErrorApi(400, 'Elige de qué cuenta sale lo que guardas');
+    return { ...r, inicio: new Date().toISOString() };
+  };
+  /** Deja fijo lo que hay ahora, antes de que cambie la regla con la que se calculó. */
+  const fijarSaldos = async (a: Almacen, ids: string[], ahora: string, cambio: Partial<Cuenta> = {}) => {
+    for (const { actual, ...c } of (await verCuentas(a)).filter((x) => ids.includes(x.id))) await a.cambiarCuenta({ ...c, ...cambio, saldo: actual, desde: ahora });
   };
   /** Solo acepta cuentas de la misma persona; el destino solo tiene sentido al pasar dinero entre ellas. */
   const revisarCuentas = async (a: Almacen, m: { sentido: Sentido; categoria: string | null; cuenta: string | null; destino: string | null }) => {
@@ -229,25 +246,37 @@ export function crearApi({ persona, hoy }: Opciones) {
 
   api.post('/cuentas', async (c) => {
     const { almacen: a } = c.get('persona');
-    const { monto, ajustar: _, ...d } = await leer(c, esquemaCuenta);
+    const leida = await leer(c, esquemaCuenta), { monto, ajustar: _, automatico: __, ...d } = leida;
     if (monto === null) throw new ErrorApi(400, 'Escribe cuánto hay ahora');
     if ((await a.cuentas()).length >= 20) throw new ErrorApi(409, 'Puedes tener hasta 20 cuentas');
     const ahora = new Date().toISOString();
-    const cuenta: Cuenta = { ...ordenar(d), saldo: d.tipo === 'credito' ? -monto : monto, id: crypto.randomUUID(), desde: ahora, creado: ahora };
+    const automatico = await revisarAutomatico(a, leida);
+    const cuenta: Cuenta = { ...ordenar(d), automatico, saldo: d.tipo === 'credito' ? -monto : monto, id: crypto.randomUUID(), desde: ahora, creado: ahora };
     await a.crearCuenta(cuenta);
     await alGuardarCuenta(a, cuenta);
     return c.json({ cuenta }, 201);
   });
   api.put('/cuentas/:id', async (c) => {
     const { almacen: a } = c.get('persona');
-    const { monto, ajustar, ...d } = await leer(c, esquemaCuenta);
-    const antes = await buscarCuenta(a, c.req.param('id'));
+    const leida = await leer(c, esquemaCuenta), { monto, ajustar, automatico: _, ...d } = leida;
+    let antes = await buscarCuenta(a, c.req.param('id'));
+    const automatico = await revisarAutomatico(a, leida, antes);
     if (monto === null && (antes.tipo === 'credito') !== (d.tipo === 'credito')) throw new ErrorApi(400, 'Escribe cuánto hay ahora');
     const ahora = new Date().toISOString();
     const saldo = monto === null ? {} : { saldo: d.tipo === 'credito' ? -monto : monto, desde: ahora };
     const actual = (await verCuentas(a)).find((x) => x.id === antes.id)!.actual;
     const diferencia = 'saldo' in saldo && ajustar && (antes.tipo === 'credito') === (d.tipo === 'credito') ? saldo.saldo! - actual : 0;
-    const cuenta: Cuenta = { ...antes, ...ordenar(d), ...saldo };
+    if (antes.automatico && automatico !== antes.automatico) {
+      await fijarSaldos(a, [antes.id, antes.automatico.cuenta], ahora);
+      antes = await buscarCuenta(a, antes.id);
+    }
+    // Si deja de ser una cuenta de uso diario, ya no alimenta ningún ahorro.
+    if (d.tipo !== 'debito' || d.ahorro) for (const o of (await a.cuentas()).filter((x) => x.automatico?.cuenta === antes.id)) {
+      await fijarSaldos(a, [antes.id], ahora);
+      await fijarSaldos(a, [o.id], ahora, { automatico: null });
+      antes = await buscarCuenta(a, antes.id);
+    }
+    const cuenta: Cuenta = { ...antes, ...ordenar(d), automatico, ...saldo };
     await a.cambiarCuenta(cuenta);
     await alGuardarCuenta(a, cuenta);
     // Lleva la misma hora que el saldo nuevo, que ya la incluye: no se descuenta otra vez.
@@ -259,7 +288,11 @@ export function crearApi({ persona, hoy }: Opciones) {
     return c.json({ cuenta });
   });
   api.delete('/cuentas/:id', async (c) => {
-    if (!(await c.get('persona').almacen.borrarCuenta(c.req.param('id')))) throw new ErrorApi(404, 'Esa cuenta ya no existe');
+    const { almacen: a } = c.get('persona'), id = c.req.param('id'), cuentas = await a.cuentas(), ahora = new Date().toISOString();
+    const suya = cuentas.find((x) => x.id === id)?.automatico;
+    if (suya) await fijarSaldos(a, [suya.cuenta], ahora);
+    for (const o of cuentas.filter((x) => x.automatico?.cuenta === id)) await fijarSaldos(a, [o.id], ahora, { automatico: null });
+    if (!(await a.borrarCuenta(id))) throw new ErrorApi(404, 'Esa cuenta ya no existe');
     return c.json({});
   });
   api.post('/cuentas/:id/terminaciones', async (c) => {

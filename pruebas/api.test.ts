@@ -1,5 +1,5 @@
 import { readFileSync, readdirSync } from 'node:fs';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getPlatformProxy } from 'wrangler';
 import type { Estado } from '../src/compartido/dominio';
 import type { Almacen } from '../src/servidor/almacen';
@@ -83,6 +83,31 @@ describe.each([['D1', nuevoD1], ['memoria', async () => new AlmacenMemoria()]] a
     for (const x of [{ centimos: null }, { dia: 32 }, { nombre: ' ' }, { categoria: 'propia' }, { cuenta: 'otra' }, { tarjeta: bcp }])
       expect((await pedir('POST', '/pagos', pago(x))).estado, JSON.stringify(x)).toBe(400);
     expect((await pedir('PUT', '/plan', { diasCobro: [0], apartarMetas: false })).estado).toBe(400);
+  });
+  it('guarda solo, y al cambiar, quitar o borrar la regla nadie pierde saldo', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.parse('2026-12-28T15:00:00Z') });
+    const base = { nombre: 'BCP', banco: 'BCP', tipo: 'debito', monto: 20000, linea: null, terminaciones: [], yape: false };
+    const bcp = (await pedir('POST', '/cuentas', base)).datos.cuenta.id;
+    const w = { ...base, nombre: 'Warda', monto: 5000, ahorro: true, automatico: { cuenta: bcp, diario: 100, vuelto: 100 } };
+    expect((await pedir('POST', '/cuentas', { ...w, automatico: { cuenta: 'otra', diario: 100, vuelto: null } })).estado).toBe(400);
+    expect((await pedir('POST', '/cuentas', { ...w, automatico: { cuenta: bcp, diario: null, vuelto: null } })).estado).toBe(400);
+    const { id } = (await pedir('POST', '/cuentas', w)).datos.cuenta;
+    const ver = async () => (await estado()).cuentas.map((c: { actual: number }) => c.actual);
+    vi.setSystemTime(Date.parse('2026-12-30T15:00:00Z'));
+    await pedir('POST', '/movimientos', gasto({ centimos: 350, cuenta: bcp, fecha: HOY }));
+    const antes = await ver();
+    expect(antes).toEqual([20000 - 200 - 350 - 50, 5250]);
+    // Una versión anterior de la app no manda la regla: se conserva.
+    await pedir('PUT', `/cuentas/${id}`, { ...w, monto: null, automatico: undefined });
+    expect((await estado()).cuentas[1]!.automatico).toMatchObject({ cuenta: bcp, diario: 100, vuelto: 100 });
+    await pedir('PUT', `/cuentas/${id}`, { ...w, monto: null, automatico: { cuenta: bcp, diario: 300, vuelto: null } });
+    expect(await ver()).toEqual(antes);
+    await pedir('PUT', `/cuentas/${id}`, { ...w, monto: null, automatico: null });
+    expect(await ver()).toEqual(antes);
+    await pedir('PUT', `/cuentas/${id}`, { ...w, monto: null });
+    await pedir('DELETE', `/cuentas/${bcp}`);
+    expect((await estado()).cuentas).toMatchObject([{ id, automatico: null, actual: antes[1] }]);
+    vi.useRealTimers();
   });
   it('recuerda qué cuentas son de ahorro', async () => {
     const c = { nombre: 'Lemon', banco: 'lemon', tipo: 'debito', monto: 3000, linea: null, terminaciones: [], yape: false, ahorro: true };

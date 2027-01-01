@@ -3,9 +3,9 @@ import type { Hecho, PagoFijo, Plan } from '../compartido/pagos';
 import type { Almacen } from './almacen';
 
 const MOV = 'id, sentido, centimos, fecha, detalle, clave, categoria, origen, creado, aviso, doble, cuenta, destino, terminacion';
-const CUE = 'id, nombre, banco, tipo, saldo, linea, terminaciones, yape, desde, creado, ahorro';
+const CUE = 'id, nombre, banco, tipo, saldo, linea, terminaciones, yape, desde, creado, ahorro, automatico';
 const PAG = 'id, nombre, centimos, dia, categoria, cuenta, tarjeta, clave, creado';
-type FilaCuenta = Omit<Cuenta, 'terminaciones' | 'yape' | 'ahorro'> & { terminaciones: string; yape: number; ahorro: number };
+type FilaCuenta = Omit<Cuenta, 'terminaciones' | 'yape' | 'ahorro' | 'automatico'> & { automatico: string | null; terminaciones: string; yape: number; ahorro: number };
 
 export class AlmacenD1 implements Almacen {
   constructor(private bd: D1Database, private usuario: string) {}
@@ -88,15 +88,15 @@ export class AlmacenD1 implements Almacen {
 
   async cuentas(): Promise<Cuenta[]> {
     return (await this.todas<FilaCuenta>(`SELECT ${CUE} FROM cuenta WHERE usuario_id = ?1 ORDER BY creado`))
-      .map((c) => ({ ...c, terminaciones: JSON.parse(c.terminaciones) as string[], yape: Boolean(c.yape), ahorro: Boolean(c.ahorro) }));
+      .map((c) => ({ ...c, terminaciones: JSON.parse(c.terminaciones) as string[], yape: Boolean(c.yape), ahorro: Boolean(c.ahorro), automatico: c.automatico ? JSON.parse(c.automatico) as Cuenta['automatico'] : null }));
   }
   async crearCuenta(c: Cuenta) {
-    await this.sql(`INSERT INTO cuenta (usuario_id, ${CUE}) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)`,
-      c.id, c.nombre, c.banco, c.tipo, c.saldo, c.linea, JSON.stringify(c.terminaciones), Number(c.yape), c.desde, c.creado, Number(c.ahorro)).run();
+    await this.sql(`INSERT INTO cuenta (usuario_id, ${CUE}) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)`,
+      c.id, c.nombre, c.banco, c.tipo, c.saldo, c.linea, JSON.stringify(c.terminaciones), Number(c.yape), c.desde, c.creado, Number(c.ahorro), c.automatico && JSON.stringify(c.automatico)).run();
   }
   async cambiarCuenta(c: Cuenta) {
-    await this.sql(`UPDATE cuenta SET nombre = ?3, banco = ?4, tipo = ?5, saldo = ?6, linea = ?7, terminaciones = ?8, yape = ?9, desde = ?10, ahorro = ?11
-      WHERE usuario_id = ?1 AND id = ?2`, c.id, c.nombre, c.banco, c.tipo, c.saldo, c.linea, JSON.stringify(c.terminaciones), Number(c.yape), c.desde, Number(c.ahorro)).run();
+    await this.sql(`UPDATE cuenta SET nombre = ?3, banco = ?4, tipo = ?5, saldo = ?6, linea = ?7, terminaciones = ?8, yape = ?9, desde = ?10, ahorro = ?11, automatico = ?12
+      WHERE usuario_id = ?1 AND id = ?2`, c.id, c.nombre, c.banco, c.tipo, c.saldo, c.linea, JSON.stringify(c.terminaciones), Number(c.yape), c.desde, Number(c.ahorro), c.automatico && JSON.stringify(c.automatico)).run();
   }
   async borrarCuenta(id: string) {
     const r = await this.bd.batch([

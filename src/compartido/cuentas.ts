@@ -1,5 +1,5 @@
 import type { Leido } from './avisos';
-import { PROPIA, diasEntre, hoyEnLima, type Cuenta, type Movimiento } from './dominio';
+import { PROPIA, diasEntre, hoyEnLima, type Automatico, type Cuenta, type CuentaVista, type Movimiento } from './dominio';
 
 export const BANCOS = ['BCP', 'BBVA', 'Interbank', 'Scotiabank', 'BanBif', 'Pichincha', 'Banco de la Nación', 'Mibanco', 'Falabella', 'Ripley', 'Caja Arequipa', 'Caja Huancayo', 'Yape', 'Sip', 'Ligo', 'Prex', 'Lemon'];
 /** Bancos y apps cuyos avisos se leen del correo. */
@@ -9,7 +9,7 @@ const igual = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 export const nombreDeBanco = (t: string) => BANCOS.find((b) => igual(b, t)) ?? t;
 
 /** El saldo inicial ya incluye todo lo anterior a él: solo suman los movimientos que vinieron después. */
-function posterior(m: Movimiento, c: Cuenta): boolean {
+function posterior(m: Movimiento, c: { desde: string }): boolean {
   const dia = hoyEnLima(new Date(c.desde));
   return m.fecha > dia || (m.fecha === dia && m.creado > c.desde);
 }
@@ -26,6 +26,28 @@ export function saldoActual(c: Cuenta, movimientos: Movimiento[]): number {
     if (i >= 0) llegadas.splice(i, 1); else total += m.centimos;
   }
   return total;
+}
+
+/** Las compras y los yapeos dejan vuelto; las transferencias, los pases entre cuentas propias y los ajustes de saldo, no. */
+const dejaVuelto = (m: Movimiento) => m.sentido === 'sale' && (m.aviso === 'bcp-consumo'
+  || (m.categoria !== PROPIA && m.aviso !== 'bcp-transferencia' && !(m.aviso === null && !m.clave && m.detalle.startsWith('Diferencia en '))));
+const vueltoDe = (centimos: number, a: number) => (a - (centimos % a)) % a;
+
+/** Lo que un ahorro automático guardó desde ese momento. El cargo de hoy ya se cuenta. */
+function guardado(r: Automatico, desde: string, movimientos: Movimiento[], hoy: string): number {
+  const corte = { desde: desde > r.inicio ? desde : r.inicio };
+  const dias = Math.max(0, diasEntre(hoyEnLima(new Date(corte.desde)), hoy));
+  const vueltos = r.vuelto ? movimientos.filter((m) => m.cuenta === r.cuenta && dejaVuelto(m) && posterior(m, corte)).reduce((s, m) => s + vueltoDe(m.centimos, r.vuelto!), 0) : 0;
+  return dias * (r.diario ?? 0) + vueltos;
+}
+
+/** Todas las cuentas con lo que hay ahora, incluido lo que se guarda solo. */
+export function conSaldo(cuentas: Cuenta[], movimientos: Movimiento[], hoy: string): CuentaVista[] {
+  return cuentas.map((c) => {
+    const entra = c.automatico ? guardado(c.automatico, c.desde, movimientos, hoy) : 0;
+    const sale = cuentas.reduce((s, o) => s + (o.automatico?.cuenta === c.id ? guardado(o.automatico, c.desde, movimientos, hoy) : 0), 0);
+    return { ...c, actual: saldoActual(c, movimientos) + entra - sale };
+  });
 }
 
 /** De qué cuenta es un aviso. null si hay más de una posible: se le pregunta a la persona. */

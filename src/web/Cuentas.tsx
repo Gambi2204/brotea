@@ -31,7 +31,7 @@ export function Cuentas({ cuentas, sinCuenta, abrir, ejecutar }: { cuentas: Cuen
       <ul className="lista">{cuentas.map((c) => {
         const deuda = c.tipo === 'credito' && c.actual < 0;
         return <li key={c.id}><button className="mov" onClick={() => abrir(c.id)}>
-          <span><b>{c.nombre}</b><small>{[c.tipo === 'credito' ? 'Tarjeta de crédito' : c.nombre !== c.banco && c.banco, c.yape && 'con Yape', c.ahorro && (c.nombre !== c.banco ? 'ahorro o inversión' : 'Ahorro o inversión')].filter(Boolean).join(', ') || (c.tipo === 'efectivo' ? 'Lo que llevas contigo' : 'Cuenta')}</small></span>
+          <span><b>{c.nombre}</b><small>{[c.tipo === 'credito' ? 'Tarjeta de crédito' : c.nombre !== c.banco && c.banco, c.yape && 'con Yape', c.automatico && 'se guarda solo', c.ahorro && !c.automatico && (c.nombre !== c.banco ? 'ahorro o inversión' : 'Ahorro o inversión')].filter(Boolean).join(', ') || (c.tipo === 'efectivo' ? 'Lo que llevas contigo' : 'Cuenta')}</small></span>
           <span><b className={c.actual < 0 ? 'sale' : ''}>{dinero(deuda ? -c.actual : c.actual)}</b>
             <small>{deuda ? 'de deuda' : c.tipo === 'credito' ? 'a favor' : ''}{c.linea !== null && `, ${c.linea + c.actual >= 0 ? `${dinero(c.linea + c.actual)} libres` : 'línea superada'}`}</small></span>
         </button></li>;
@@ -40,6 +40,7 @@ export function Cuentas({ cuentas, sinCuenta, abrir, ejecutar }: { cuentas: Cuen
   );
 }
 
+const igual = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 const TIPOS: [TipoCuenta, string][] = [['debito', 'Cuenta'], ['credito', 'Crédito'], ['efectivo', 'Efectivo']];
 
 export function FormCuenta({ actual, cuentas, ejecutar, cerrar, otra }: { actual?: CuentaVista; cuentas: CuentaVista[]; ejecutar: Ejecutar; cerrar: () => void; otra: () => void }) {
@@ -51,7 +52,10 @@ export function FormCuenta({ actual, cuentas, ejecutar, cerrar, otra }: { actual
   const [monto, setMonto] = useState(montoInicial);
   const [linea, setLinea] = useState(actual?.linea ? aTexto(actual.linea) : '');
   const [digitos, setDigitos] = useState(actual?.terminaciones.join(', ') ?? '');
-  const [yape, setYape] = useState(actual?.yape ?? false), [ahorro, setAhorro] = useState(actual?.ahorro ?? false), [seguro, setSeguro] = useState(false), [ajustar, setAjustar] = useState(true);
+  const [yape, setYape] = useState(actual?.yape ?? false), [ahorro, setAhorro] = useState(actual?.ahorro ?? false), [seguro, setSeguro] = useState(false), [ajustar, setAjustar] = useState(!actual?.automatico);
+  const regla = actual?.automatico, fuentes = cuentas.filter((c) => c.id !== actual?.id && c.tipo === 'debito' && !c.ahorro);
+  const [solo, setSolo] = useState(Boolean(regla)), [fuente, setFuente] = useState(regla?.cuenta ?? ''), [diario, setDiario] = useState(regla?.diario ? aTexto(regla.diario) : ''), [vuelto, setVuelto] = useState(regla?.vuelto ?? 0);
+  const sale = fuente || (fuentes.find((c) => igual(c.banco, banco)) ?? fuentes[0])?.id || '', automatica = ahorro && solo && tipo === 'debito' && fuentes.length > 0;
   const nuevo = leerSaldo(monto);
   const diferencia = actual && monto !== montoInicial && nuevo !== null && (actual.tipo === 'credito') === (tipo === 'credito') ? (tipo === 'credito' ? -nuevo : nuevo) - actual.actual : 0;
   const elBanco = nombreDeBanco(banco.trim()), propuesto = tipo === 'efectivo' ? 'Efectivo' : tipo === 'credito' && elBanco ? `${elBanco} crédito` : elBanco;
@@ -66,8 +70,11 @@ export function FormCuenta({ actual, cuentas, ejecutar, cerrar, otra }: { actual
     if (tipo === 'credito' && linea.trim() && !lineaC) return 'Revisa la línea de crédito, por ejemplo 1500';
     const terminaciones = tipo === 'efectivo' ? [] : digitos.split(/[\s,]+/).filter(Boolean);
     if (terminaciones.some((t) => !/^\d{4}$/.test(t))) return 'Pon solo los últimos 4 dígitos, nunca el número completo';
+    const alDia = diario.trim() && leerSaldo(diario) !== 0 ? leerMonto(diario) : null;
+    if (automatica && diario.trim() && leerSaldo(diario) !== 0 && !alDia) return 'Revisa cuánto se guarda al día, por ejemplo 1';
+    if (automatica && !alDia && !vuelto) return 'Escribe cuánto se guarda al día o elige el redondeo';
     return ejecutar(actual ? 'PUT' : 'POST', `/cuentas${actual ? `/${actual.id}` : ''}`,
-      { tipo, banco: elBanco, nombre: nombre.trim() || propuesto, monto: cuanto, linea: lineaC, terminaciones, yape: yape && tipo === 'debito', ahorro: ahorro && tipo === 'debito', ajustar: ajustar && diferencia !== 0 },
+      { tipo, banco: elBanco, nombre: nombre.trim() || propuesto, monto: cuanto, linea: lineaC, terminaciones, yape: yape && !ahorro && tipo === 'debito', ahorro: ahorro && tipo === 'debito', automatico: automatica ? { cuenta: sale, diario: alDia, vuelto: vuelto || null } : null, ajustar: ajustar && diferencia !== 0 },
       actual ? 'Cambios guardados' : 'Cuenta agregada').then((ok) => (ok && despues(), ok));
   };
   const [seguir, setSeguir] = useState(false);
@@ -83,16 +90,27 @@ export function FormCuenta({ actual, cuentas, ejecutar, cerrar, otra }: { actual
         {diferencia !== 0 && <label className="casilla"><input id="ajustar" type="checkbox" checked={ajustar} onChange={(e) => setAjustar(e.target.checked)} />
           <span>Anotar <b className={diferencia > 0 ? 'entra' : 'sale'}>{dinero(Math.abs(diferencia))}</b> como {diferencia > 0 ? 'ingreso' : 'gasto'} por clasificar</span></label>}
         {tipo === 'credito' && <Monto id="linea" etiqueta="Línea de crédito total (opcional)" valor={linea} cambiar={setLinea} />}
-        {tipo === 'debito' && elBanco !== 'Yape' && <label className="casilla"><input id="yape" type="checkbox" checked={yape} onChange={(e) => setYape(e.target.checked)} />
+        {tipo === 'debito' && elBanco !== 'Yape' && !ahorro && <label className="casilla"><input id="yape" type="checkbox" checked={yape} onChange={(e) => setYape(e.target.checked)} />
           <span>Mi Yape usa esta cuenta{yape && conYape && ` (ahora está en ${conYape.nombre})`}</span></label>}
         {tipo === 'debito' && <label className="casilla"><input id="ahorro" type="checkbox" checked={ahorro} onChange={(e) => setAhorro(e.target.checked)} />
           <span>Es para ahorrar o invertir: no la cuentes para gastar</span></label>}
+        {tipo === 'debito' && ahorro && fuentes.length > 0 && <label className="casilla"><input id="solo" type="checkbox" checked={solo} onChange={(e) => setSolo(e.target.checked)} />
+          <span>Se guarda solo, como los Wardaditos</span></label>}
+        {automatica && <>
+          <div className="dos">
+            <Monto id="diario" etiqueta="Cada día" valor={diario} cambiar={setDiario} />
+            <label>Redondeo<select id="vuelto" value={vuelto} onChange={(e) => setVuelto(Number(e.target.value))}>
+              <option value={0}>No usar</option>{[1, 2, 3, 4, 5, 10].map((n) => <option key={n} value={n * 100}>A S/ {n}</option>)}</select></label>
+          </div>
+          <label>Sale de<select id="fuente" value={sale} onChange={(e) => setFuente(e.target.value)}>{fuentes.map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}</select></label>
+        </>}
         <div className={tipo === 'efectivo' ? '' : 'dos'}>
           <label>Nombre (opcional)<input id="nombre-cuenta" maxLength={40} value={nombre} onChange={(e) => setNombre(e.target.value)} placeholder={propuesto || 'Sueldo, ahorros...'} /></label>
           {tipo !== 'efectivo' && <label>Últimos 4 dígitos (opcional)<input id="digitos" inputMode="numeric" autoComplete="off" maxLength={40} value={digitos} onChange={(e) => setDigitos(e.target.value)} placeholder="1234" /></label>}
         </div>
         {tipo !== 'efectivo' && elBanco && <p className="nota">{CON_AVISOS.includes(elBanco) && !ahorro
           ? 'Si conectaste tus avisos, este saldo se actualiza solo. Si algo no llegó, corrige el monto y Brotea anota la diferencia.'
+          : automatica ? 'El banco no avisa cuando guarda, así que Brotea lo calcula. Si no coincide, corrige el monto.'
           : ahorro && CON_AVISOS.includes(elBanco) ? 'Los bancos no suelen avisar cuando guardas dinero aquí. Anótalo como "Entre mis cuentas" o corrige el monto cuando quieras.'
           : elBanco === 'Lemon' ? 'En Android, Brotea lee las notificaciones de Lemon cuando te envían soles. Lo que compres o vendas ahí no llega: corrige el monto cuando quieras.'
           : 'Todavía no leemos los correos de este banco. Anota sus movimientos a mano o corrige el monto cuando quieras: Brotea anota la diferencia.'}</p>}

@@ -24,6 +24,17 @@ export interface Cuenta {
   saldo: number; linea: number | null; terminaciones: string[]; yape: boolean; desde: string; creado: string;
   /** Para ahorrar o invertir: no cuenta para el gasto por día. */
   ahorro: boolean;
+  automatico: Automatico | null;
+}
+/** Un ahorro que se llena solo, como los Wardaditos. El banco no avisa cada vez, así que se calcula. */
+export interface Automatico {
+  /** La cuenta de donde sale. */
+  cuenta: string;
+  /** Céntimos que guarda cada día. */
+  diario: number | null;
+  /** Redondea cada gasto a un múltiplo de estos céntimos y guarda la diferencia. */
+  vuelto: number | null;
+  inicio: string;
 }
 export interface CuentaVista extends Cuenta { actual: number }
 export interface SinCuenta { origen: string; terminacion: string; n: number }
