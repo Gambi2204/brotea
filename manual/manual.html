@@ -1,0 +1,362 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Manual de Brotea</title>
+<style>
+@font-face{font-family:Figtree;src:url(../node_modules/@fontsource-variable/figtree/files/figtree-latin-wght-normal.woff2);font-weight:300 900}
+@font-face{font-family:Gabarito;src:url(../node_modules/@fontsource-variable/gabarito/files/gabarito-latin-wght-normal.woff2);font-weight:400 900}
+@page{size:A4;margin:18mm 18mm 20mm}
+@page portada{margin:0}
+*{box-sizing:border-box}
+body{margin:0;font:400 10.5pt/1.5 Figtree,sans-serif;color:#17251f;-webkit-print-color-adjust:exact}
+h1,h2,h3{font-family:Gabarito,sans-serif;line-height:1.15;margin:0;break-after:avoid}
+h2{font-size:22pt;color:#1f6b42;margin-bottom:4mm}
+h3{font-size:13pt;margin:6mm 0 1.5mm}
+p{margin:0 0 2.5mm}
+ol,ul{margin:0 0 3mm;padding-left:5.5mm}
+li{margin-bottom:1.3mm}
+a{color:#1f6b42}
+.portada{page:portada;height:297mm;background:#8fd0e6;position:relative;overflow:hidden;padding:38mm 22mm 0}
+.portada h1{font-size:54pt;color:#17251f}
+.portada p{font-size:16pt;max-width:125mm;margin-top:5mm;line-height:1.35}
+.portada small{display:block;font-size:11pt;margin-top:8mm}
+.portada img{position:absolute;left:0;bottom:0;width:210mm}
+section{break-before:page}
+section.sigue{break-before:auto;margin-top:11mm}
+.fila{display:grid;grid-template-columns:1fr 58mm;gap:9mm;align-items:start;break-inside:avoid;margin-bottom:5mm}
+.fila.dos{grid-template-columns:1fr 1fr}
+.fila h3:first-child,.fila>div>h3:first-child{margin-top:0}
+figure{margin:0;break-inside:avoid}
+figure img{display:block;width:100%;border:1px solid #dfe6e1;border-radius:4mm}
+figcaption{font-size:8.5pt;color:#53645b;margin-top:1.5mm}
+.trio{display:grid;grid-template-columns:repeat(3,1fr);gap:7mm;align-items:start;margin:3mm 0 5mm;break-inside:avoid}
+.nota{background:#f1f5f1;border-radius:3mm;padding:3.5mm 4.5mm;margin:3mm 0 4mm;break-inside:avoid}
+.nota p:last-child{margin:0}
+table{width:100%;border-collapse:collapse;margin:2mm 0 5mm;font-size:10pt}
+th{text-align:left;font-weight:650;color:#53645b;font-size:9pt}
+th,td{padding:2mm 3mm 2mm 0;border-bottom:1px solid #dfe6e1;vertical-align:top}
+tr{break-inside:avoid}
+td:first-child{font-weight:600}
+.indice{list-style:none;padding:0;columns:2;column-gap:12mm;font-size:11.5pt}
+.indice li{padding:1.6mm 0;border-bottom:1px solid #dfe6e1;break-inside:avoid;margin:0}
+.indice a{color:inherit;text-decoration:none}
+</style>
+</head>
+<body>
+
+<div class="portada">
+<h1>Manual de Brotea</h1>
+<p>Cómo anotar tus gastos, conectar tus avisos y hacer crecer tus metas.</p>
+<small>Enero de 2027</small>
+<img src="img/paisaje.png" alt="">
+</div>
+
+<section>
+<h2>Qué es Brotea</h2>
+<p>Brotea es una app para llevar tu dinero en soles. Anotas lo que entra y lo que sale, o dejas que los avisos de tu banco lo anoten por ti, y cada meta de ahorro es una planta que crece cuando le separas dinero.</p>
+<p>También te dice cuánto puedes gastar por día sin quedarte corto con los pagos que vienen.</p>
+<div class="nota"><p>Brotea no mueve tu dinero ni pide claves de tus bancos. Solo lleva la cuenta: las transferencias y los pagos los sigues haciendo tú.</p></div>
+<h3>Contenido</h3>
+<ol class="indice">
+<li><a href="#entrar">Entrar e instalar</a></li>
+<li><a href="#pantalla">Conocer la pantalla</a></li>
+<li><a href="#cuentas">Mis cuentas</a></li>
+<li><a href="#ahorro">Ahorros y Wardaditos</a></li>
+<li><a href="#anotar">Anotar y clasificar</a></li>
+<li><a href="#pagos">Pagos y gasto por día</a></li>
+<li><a href="#metas">Metas y niveles</a></li>
+<li><a href="#correo">Conectar el correo</a></li>
+<li><a href="#android">Conectar un celular Android</a></li>
+<li><a href="#internet">Sin internet</a></li>
+<li><a href="#privacidad">Tu cuenta y tu privacidad</a></li>
+<li><a href="#problemas">Problemas frecuentes</a></li>
+</ol>
+<h3>Para empezar en cinco minutos</h3>
+<ol>
+<li>Entra con Google usando tu enlace de invitación.</li>
+<li>Agrega tus cuentas con el saldo que tienen hoy.</li>
+<li>En Pagos, indica cuándo te pagan y agrega tus pagos fijos.</li>
+<li>Siembra tu primera meta.</li>
+<li>Conecta tus avisos para no anotar todo a mano.</li>
+</ol>
+</section>
+
+<section id="entrar">
+<h2>Entrar e instalar</h2>
+<div class="fila"><div>
+<h3>La primera vez</h3>
+<ol>
+<li>Abre el enlace de invitación que te pasaron.</li>
+<li>Toca <b>Entrar con Google</b> y elige tu cuenta.</li>
+</ol>
+<p>La invitación solo hace falta esa vez. Después entras directo en <a href="https://brotea.gambi2204.workers.dev">brotea.gambi2204.workers.dev</a>. La sesión dura 30 días.</p>
+<h3>Probar sin cuenta</h3>
+<p>Toca <b>Probar con datos de ejemplo</b>. Todo lo que hagas ahí se queda en tu navegador y no necesita invitación.</p>
+<h3>Instalarla en Android</h3>
+<ol>
+<li>Abre Brotea en Chrome.</li>
+<li>Toca el menú de tres puntos.</li>
+<li>Elige <b>Instalar app</b>.</li>
+</ol>
+<p>Si mantienes presionado el ícono, aparece <b>Anotar gasto</b>, que abre el formulario de frente.</p>
+<h3>Instalarla en iPhone</h3>
+<ol>
+<li>Abre Brotea en Safari.</li>
+<li>Toca <b>Compartir</b>.</li>
+<li>Elige <b>Agregar a inicio</b>.</li>
+</ol>
+</div>
+<figure><img src="img/portada.png" alt="Pantalla de entrada"><figcaption>La pantalla de entrada.</figcaption></figure></div>
+</section>
+
+<section id="pantalla">
+<h2>Conocer la pantalla</h2>
+<div class="fila"><div>
+<p>Abajo están las cuatro secciones:</p>
+<table>
+<tr><td>Jardín</td><td>Tus metas, el resumen del mes y tus cuentas.</td></tr>
+<tr><td>Clasificar</td><td>Lo que falta ordenar. El número rojo indica cuántos movimientos hay.</td></tr>
+<tr><td>Movimientos</td><td>La lista del mes. Toca uno para editarlo o borrarlo.</td></tr>
+<tr><td>Pagos</td><td>Tus pagos fijos y cuánto puedes gastar por día.</td></tr>
+</table>
+<p>El botón amarillo <b>Anotar</b> sirve para registrar un gasto o un ingreso desde cualquier sección. Arriba a la derecha está tu nivel, donde también se encuentran <b>Salir</b> y <b>Borrar mi cuenta</b>.</p>
+<h3>El resumen del mes</h3>
+<p>Con las flechas junto al nombre del mes ves los anteriores. <b>Te queda libre</b> es lo que entró, menos lo que salió, menos lo que separaste para tus metas.</p>
+<p>Debajo, <b>En qué se fue</b> ordena tus gastos por categoría, del más grande al más pequeño.</p>
+</div>
+<figure><img src="img/jardin.png" alt="Jardín"><figcaption>El Jardín, con datos de ejemplo.</figcaption></figure></div>
+</section>
+
+<section id="cuentas">
+<h2>Mis cuentas</h2>
+<div class="fila"><div>
+<p>Aquí pones dónde está tu dinero. Brotea suma lo que tienes y muestra aparte lo que debes en tarjetas.</p>
+<h3>Agregar una cuenta</h3>
+<ol>
+<li>En el Jardín, baja hasta <b>Mis cuentas</b> y toca <b>Agregar</b>.</li>
+<li>Elige <b>Cuenta</b>, <b>Crédito</b> o <b>Efectivo</b>.</li>
+<li>Escribe el banco y el saldo que tienes ahora.</li>
+<li>Toca <b>Guardar</b>, o <b>Guardar y agregar otra</b> para seguir.</li>
+</ol>
+<p>Puedes tener hasta 20. Si tienes dos del mismo banco, pon los <b>últimos 4 dígitos</b> para que los avisos lleguen a la correcta.</p>
+<h3>Yape</h3>
+<p>Yape no va como cuenta aparte. Marca <b>Mi Yape usa esta cuenta</b> en el banco al que está conectado, así cada yapeo se descuenta de ahí.</p>
+</div>
+<figure><img src="img/cuentas.png" alt="Mis cuentas"><figcaption>Lista de cuentas.</figcaption></figure></div>
+<div class="trio" style="padding:0 9mm">
+<figure><img src="img/cuenta-nueva.png" alt="Cuenta nueva"><figcaption>Una cuenta de banco.</figcaption></figure>
+<figure><img src="img/cuenta-credito.png" alt="Tarjeta de crédito"><figcaption>Una tarjeta: pones lo que debes y, si quieres, la línea total.</figcaption></figure>
+<figure><img src="img/cuadrar.png" alt="Corregir saldo"><figcaption>Al corregir el saldo, Brotea ofrece anotar la diferencia.</figcaption></figure>
+</div>
+<h3>Cuando el saldo no coincide</h3>
+<p>Toca la cuenta y escribe el monto real. Si dejas marcada la casilla de la diferencia, queda como movimiento por clasificar. Si la desmarcas, solo cambia el saldo.</p>
+</section>
+
+<section id="ahorro">
+<h2>Ahorros y Wardaditos</h2>
+<div class="fila"><div>
+<h3>Dinero que no quieres gastar</h3>
+<p>Marca <b>Es para ahorrar o invertir</b> en la cuenta. Seguirás viendo el saldo, pero no entrará en lo que puedes gastar por día. Sirve para una cuenta de ahorros, un depósito o una app de inversión.</p>
+<h3>Ahorro que se guarda solo</h3>
+<p>El banco no avisa cuando un Wardadito guarda dinero, así que Brotea lo calcula.</p>
+<ol>
+<li>Agrega una cuenta con lo que ya tiene tu Wardadito.</li>
+<li>Marca <b>Es para ahorrar o invertir</b> y luego <b>Se guarda solo, como los Wardaditos</b>.</li>
+<li>En <b>Cada día</b>, pon el monto diario, si usas esa opción.</li>
+<li>En <b>Redondeo</b>, elige a cuánto redondeas: S/ 1, 2, 3, 4, 5 o 10.</li>
+<li>En <b>Sale de</b>, elige la cuenta de donde se descuenta.</li>
+</ol>
+<div class="nota"><p>Ejemplo con redondeo a S/ 1: pagas S/ 3.50 y tu cuenta baja S/ 4.00. Los S/ 0.50 pasan al Wardadito.</p></div>
+<p>Es un cálculo, así que compáralo de vez en cuando con la app del banco. Si no coincide, corrige el monto.</p>
+</div>
+<figure><img src="img/wardadito.png" alt="Wardadito"><figcaption>Un Wardadito con ahorro diario y redondeo.</figcaption></figure></div>
+</section>
+
+<section id="anotar">
+<h2>Anotar y clasificar</h2>
+<div class="fila"><div>
+<h3>Anotar a mano</h3>
+<ol>
+<li>Toca <b>Anotar</b> y elige <b>Gasto</b> o <b>Ingreso</b>.</li>
+<li>Escribe el monto. Lo demás es opcional.</li>
+<li>Elige la cuenta de donde salió o a donde entró.</li>
+<li>Toca <b>Guardar</b>.</li>
+</ol>
+<p>Si tienes prisa, deja la categoría en <b>Clasificar después</b>.</p>
+</div>
+<figure><img src="img/anotar.png" alt="Anotar"></figure></div>
+<div class="fila"><div>
+<h3>Clasificar</h3>
+<p>Los gastos salen en rojo y los ingresos en verde. Toca una categoría y pasa al siguiente.</p>
+<p>Con <b>Recordar para la próxima</b> marcado, los próximos movimientos con el mismo nombre se clasifican solos. Desmárcalo si a esa persona o tienda le pagas por cosas distintas.</p>
+<h3>Dinero entre tus cuentas</h3>
+<p>Si te pasaste dinero de un banco a otro, toca <b>Entre mis cuentas</b> y elige a cuál pasó. No cuenta como gasto ni como ingreso. Lo mismo vale para pagar tu tarjeta de crédito.</p>
+</div>
+<figure><img src="img/clasificar.png" alt="Clasificar"></figure></div>
+<div class="fila dos">
+<figure><img src="img/pase.png" alt="Pase entre cuentas"><figcaption>Después de tocar Entre mis cuentas.</figcaption></figure>
+<div>
+<figure><img src="img/repetido.png" alt="Posible repetido"></figure>
+<h3>¿Es el mismo pago?</h3>
+<p>Aparece cuando un aviso se parece a algo que ya estaba. <b>Sí, dejar uno</b> los une. <b>No, son dos</b> conserva ambos.</p>
+</div></div>
+</section>
+
+<section id="pagos">
+<h2>Pagos y gasto por día</h2>
+<div class="fila"><div>
+<p>Brotea toma lo que tienes en tus cuentas, resta los pagos que vencen antes de tu próximo cobro y divide el resto entre los días que faltan. Las cuentas marcadas como ahorro no entran.</p>
+<h3>Indicar cuándo te pagan</h3>
+<p>Toca <b>Cambiar cuándo me pagan</b> y elige <b>Al mes</b>, <b>Quincena</b> o <b>Sin día fijo</b>. Si el dinero de tus metas está en esas mismas cuentas, marca la casilla para que no lo cuente como gastable.</p>
+<h3>Agregar un pago fijo</h3>
+<ol>
+<li>En <b>Pagos fijos</b>, toca <b>Agregar</b>.</li>
+<li>Elige <b>Servicio o gasto</b> para alquiler, luz o internet, o <b>Tarjeta de crédito</b>.</li>
+<li>Pon el monto y el último día de pago.</li>
+</ol>
+<p>En una tarjeta puedes dejar el monto vacío y Brotea aparta toda la deuda. Si pagas en cuotas, pon lo que sueles pagar al mes.</p>
+<h3>Marcarlo como pagado</h3>
+<p>Muchas veces Brotea lo reconoce por el nombre. Si no, toca el pago: <b>Sí, anotar el gasto</b> lo registra ahora y <b>Sí, ya está anotado</b> solo lo marca, para no duplicarlo.</p>
+<p>Cuando un gasto se repite por lo menos dos meses, Brotea te lo sugiere como pago fijo.</p>
+</div>
+<figure><img src="img/pagos.png" alt="Pagos"></figure></div>
+<div class="trio">
+<figure><img src="img/plan.png" alt="Cuándo te pagan"></figure>
+<figure><img src="img/pago-tarjeta.png" alt="Pago de tarjeta"></figure>
+<figure><img src="img/cuota.png" alt="Marcar pagado"></figure>
+</div>
+</section>
+
+<section id="metas">
+<h2>Metas y niveles</h2>
+<h3>Sembrar una meta</h3>
+<ol>
+<li>En el Jardín, desliza las plantas hasta el final y toca <b>Nueva meta</b>.</li>
+<li>Pon para qué ahorras y cuánto necesitas. La fecha es opcional.</li>
+<li>Elige tu planta y toca <b>Sembrar</b>.</li>
+</ol>
+<h3>Aportar o retirar</h3>
+<p>Toca la planta, escribe el monto y elige <b>Aportar</b> o <b>Retirar</b>. Brotea calcula en cuánto tiempo llegas a tu ritmo y, si pusiste fecha, cuánto separar al mes.</p>
+<div class="nota"><p>Aportar en Brotea no mueve dinero en tu banco. Si lo guardas en otra cuenta, haz tú la transferencia.</p></div>
+<h3>Niveles</h3>
+<p>Ganas experiencia al clasificar y cuando tus metas llegan al 10, 25, 50, 75 y 100%. Lo ganado no se pierde, aunque retires dinero. Toca tu nivel para ver el historial.</p>
+<div class="trio">
+<figure><img src="img/meta-nueva.png" alt="Nueva meta"></figure>
+<figure><img src="img/meta.png" alt="Detalle de meta"></figure>
+<figure><img src="img/nivel.png" alt="Nivel"></figure>
+</div>
+</section>
+
+<section id="correo">
+<h2>Conectar el correo</h2>
+<p>Yape, BCP, BBVA y Lemon mandan correos cuando mueves dinero. Un pequeño script en tu propio Gmail los busca cada cinco minutos y le pasa los datos a Brotea. Funciona con cualquier celular. Conviene hacerlo desde una computadora.</p>
+<div class="fila"><div>
+<h3>Paso a paso</h3>
+<ol>
+<li>En Brotea, toca <b>Conectar avisos</b> y quédate en <b>Correo</b>.</li>
+<li>Escribe tu nombre como figura en el banco y toca <b>Empezar</b>.</li>
+<li>Entra a <a href="https://script.google.com">script.google.com</a> con el Gmail donde te llegan los avisos y crea un proyecto.</li>
+<li>Borra lo que haya en el editor. En Brotea toca <b>Copiar código</b>, pégalo y guarda.</li>
+<li>En <b>Configuración del proyecto</b>, activa <b>Mostrar el archivo de manifiesto</b>.</li>
+<li>Vuelve al editor y abre <b>appsscript.json</b>. Reemplaza su contenido con <b>Copiar manifiesto</b> y guarda.</li>
+<li>Abre <b>Codigo.gs</b>, elige la función <b>conectar</b> y toca <b>Ejecutar</b>.</li>
+<li>Acepta el permiso para leer tu correo.</li>
+</ol>
+<p>Google avisará que la app no está verificada. Es normal: el script es tuyo y nadie más lo usa.</p>
+<p>La primera vez trae los últimos 30 días. Lo que Brotea no sabe ordenar solo queda en Clasificar.</p>
+<div class="nota"><p>El código lleva tu clave. No lo compartas. Si crees que alguien lo vio, toca <b>Crear otra clave</b>: la anterior deja de servir y hay que copiar el código de nuevo.</p></div>
+</div>
+<figure><img src="img/correo-pasos.png" alt="Pasos del correo"></figure></div>
+<h3>Qué llega y qué no</h3>
+<table>
+<tr><th>Origen</th><th>Ten en cuenta</th></tr>
+<tr><td>Yape</td><td>Los yapeos que haces por menos de S/ 10 no envían correo. Anótalos a mano.</td></tr>
+<tr><td>BCP</td><td>Llegan los consumos y las operaciones que el banco avisa por correo.</td></tr>
+<tr><td>BBVA</td><td>No manda correo cuando recibes dinero. A veces demora un aviso varios días.</td></tr>
+<tr><td>Lemon</td><td>Las compras con tarjeta no llegan por correo. Las compras de acciones y los dividendos no se leen.</td></tr>
+<tr><td>Otros bancos</td><td>Todavía no se leen. Se anotan a mano.</td></tr>
+</table>
+</section>
+
+<section id="android">
+<h2>Conectar un celular Android</h2>
+<p>Es opcional y complementa al correo: lee las notificaciones apenas llegan. Usa una app gratuita llamada MacroDroid. En iPhone no se puede, porque iOS no deja leer las notificaciones de otras apps.</p>
+<div class="fila"><div>
+<h3>Paso a paso</h3>
+<ol>
+<li>En Brotea, toca <b>Conectar avisos</b>, <b>Celular Android</b> y <b>Empezar</b>.</li>
+<li>Instala MacroDroid, crea una macro y ponle de nombre Brotea.</li>
+<li>En <b>Disparadores</b> toca +, busca "notificación" y elige <b>Notificación recibida</b>. Selecciona solo Yape y las apps de tus bancos, deja <b>Cualquiera</b> y acepta el permiso.</li>
+<li>En <b>Acciones</b> toca +, busca "HTTP" y elige <b>Solicitud HTTP</b>. Pon el método <b>POST</b> y pega lo que da <b>Copiar dirección</b>.</li>
+<li>En <b>Cuerpo del Contenido</b> elige <b>text/plain</b> y pega lo que da <b>Copiar cuerpo</b>. Deben quedar tres líneas.</li>
+<li>En <b>Parámetros de Encabezado</b> toca +. El nombre es <b>Authorization</b> y el valor, el de <b>Copiar valor</b>.</li>
+<li>Toca ✓, sal con la flecha y guarda la macro.</li>
+<li>En los ajustes del celular, deja a MacroDroid sin ahorro de batería. En Xiaomi activa también <b>Inicio automático</b>.</li>
+</ol>
+<p>Para probar, pide que te yapeen S/ 1 y vuelve a esa pantalla.</p>
+<table>
+<tr><th>Si dice</th><th>Significa</th></tr>
+<tr><td>Se anotó</td><td>Todo bien.</td></tr>
+<tr><td>Ya estaba anotada</td><td>Llegó antes por otro lado y no se repitió.</td></tr>
+<tr><td>No era un movimiento</td><td>Era publicidad u otro mensaje.</td></tr>
+<tr><td>No reconocí el formato</td><td>Anótalo a mano y avisa a quien te invitó.</td></tr>
+</table>
+<div class="nota"><p>Puedes tener correo y celular a la vez. Si los dos avisan lo mismo, Brotea deja uno.</p></div>
+</div>
+<figure><img src="img/celular-pasos.png" alt="Pasos del celular"></figure></div>
+</section>
+
+<section id="internet">
+<h2>Sin internet</h2>
+<div class="fila"><div>
+<p>Brotea abre igual y muestra lo último que viste. Puedes anotar gastos e ingresos, y corregir o borrar los que aún no se enviaron. Para lo demás necesitas conexión.</p>
+<p>Lo pendiente dice <b>por sincronizar</b> y se envía cuando vuelve la conexión y tienes Brotea abierta. No borres los datos del navegador antes de eso.</p>
+</div>
+<figure><img src="img/sin-internet.png" alt="Sin internet"></figure></div>
+
+<h2 id="privacidad" style="margin-top:8mm">Tu cuenta y tu privacidad</h2>
+<div class="fila"><div>
+<ul>
+<li>Cada persona ve solo lo suyo dentro de la app.</li>
+<li>Brotea no guarda el texto de tus correos ni de tus notificaciones, solo los datos del movimiento.</li>
+<li>No tiene tus claves de Google ni de tus bancos.</li>
+<li>Quien administra Brotea tiene acceso técnico a la base de datos.</li>
+<li>No hay publicidad.</li>
+</ul>
+<p>El detalle está en <b>Privacidad</b>, al pie de la app.</p>
+<h3>Salir o borrar todo</h3>
+<p>Toca tu nivel. <b>Salir</b> cierra la sesión en ese equipo. <b>Borrar mi cuenta</b> elimina tus datos y no se puede deshacer.</p>
+<p>Si conectaste avisos, borra también el proyecto en script.google.com y la macro de MacroDroid.</p>
+<h3>Invitar amigos</h3>
+<p>Solo quien administra Brotea ve esta opción, al pie de la app. El mismo enlace sirve para varias personas. Con <b>Crear otro</b>, el anterior deja de funcionar y quienes ya entraron conservan su cuenta.</p>
+</div>
+<figure><img src="img/invitar.png" alt="Invitar"></figure></div>
+</section>
+
+<section id="problemas">
+<h2>Problemas frecuentes</h2>
+<table>
+<tr><th>Qué pasa</th><th>Qué hacer</th></tr>
+<tr><td>No me deja entrar</td><td>La primera vez necesitas abrir el enlace de invitación. Si es antiguo, pide uno nuevo.</td></tr>
+<tr><td>Hice un yapeo y no aparece</td><td>Si fue por menos de S/ 10, Yape no manda correo. Si fue por más, espera unos cinco minutos y actualiza.</td></tr>
+<tr><td>Dejaron de llegar los avisos del correo</td><td>Entra a script.google.com, abre el proyecto y ejecuta <b>conectar</b> otra vez. Si creaste otra clave, copia primero el código nuevo.</td></tr>
+<tr><td>Dejaron de llegar los del celular</td><td>Revisa que la macro esté activa y que MacroDroid siga sin ahorro de batería y con permiso para leer notificaciones.</td></tr>
+<tr><td>Mi saldo no coincide</td><td>Mira si hay algo en Clasificar o un movimiento en otra cuenta. Si no lo encuentras, toca la cuenta y corrige el monto.</td></tr>
+<tr><td>Un movimiento salió dos veces</td><td>Tócalo en Movimientos y borra uno. El saldo se ajusta.</td></tr>
+<tr><td>Se clasificó mal</td><td>Tócalo en Movimientos y cambia la categoría.</td></tr>
+<tr><td>Un pago en dólares no cuadra</td><td>Brotea lo convierte con un cambio de referencia de 3.95 y lo deja por revisar. Edítalo con lo que te cobró el banco.</td></tr>
+<tr><td>Borré la app del celular</td><td>Tus datos siguen guardados. Entra otra vez con el mismo Google. Solo se pierde lo que estaba por sincronizar.</td></tr>
+</table>
+<h3>Lo que Brotea todavía no hace</h3>
+<ul>
+<li>Mandar recordatorios al celular. Los pagos se ven al abrir la app.</li>
+<li>Llevar cuentas en dólares.</li>
+<li>Leer avisos de otros bancos, aparte de Yape, BCP, BBVA y Lemon.</li>
+<li>Descargar tus movimientos en Excel.</li>
+</ul>
+<h3>Ayuda y código</h3>
+<p>Brotea es un proyecto abierto. Puedes ver el código, reportar un error o proponer una mejora en <a href="https://github.com/Gambi2204/brotea">github.com/Gambi2204/brotea</a>. No pegues ahí capturas ni avisos con tus datos reales, porque todo lo que se publica es visible para cualquiera.</p>
+</section>
+</body>
+</html>

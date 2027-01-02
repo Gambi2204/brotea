@@ -48,6 +48,10 @@ Finanzas personales en soles. Tus gastos llegan desde los avisos del banco, los 
 - Abre sin internet con tus últimos datos. Lo que anotes se sincroniza al volver la conexión, con Brotea abierta.
 - En Android, mantén presionado el ícono para ir directo a "Anotar gasto".
 
+## Manual de usuario
+
+El [manual en PDF](manual/Manual-de-Brotea.pdf) explica paso a paso cómo usar cada sección y conectar los avisos. Su fuente es `manual/manual.html`: edítala, ábrela en Chrome después de `npm install` y guárdala como PDF con los gráficos de fondo activados.
+
 ## Probarlo en tu computadora
 
 Necesitas Node.js 22.19 o superior.
