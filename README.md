@@ -29,7 +29,7 @@ Finanzas personales en soles. Tus gastos llegan desde los avisos del banco, los 
 
 - **Por día:** suma lo que tienes, descuenta los pagos que faltan y lo reparte hasta que te paguen.
 - **Pagos fijos:** alquiler, servicios, suscripciones y tarjeta de crédito. Los reconoce cuando llegan y sugiere los que se repiten cada mes.
-- **Cuentas:** bancos, billeteras, efectivo y tarjetas con su saldo. Las de ahorro o inversión van aparte, y calcula lo que se guarda solo, como en los Wardaditos. Pasar dinero entre ellas no cuenta como gasto ni ingreso.
+- **Cuentas:** bancos, billeteras, efectivo y tarjetas con su saldo. Las de ahorro o inversión van aparte, y calcula lo que se guarda solo, como en los Wardaditos. Pasar dinero entre ellas no cuenta como gasto ni ingreso. Se ven con los colores de cada banco, en cuatro estilos para elegir.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="capturas/pagos-noche.png">

@@ -23,7 +23,7 @@ export const Monto = ({ valor, cambiar, etiqueta = 'Monto', foco, id = 'monto' }
   <label className="monto">{etiqueta}<span><b>S/</b><input id={id} inputMode="decimal" autoComplete="off" data-foco={foco || undefined} placeholder="0.00" value={valor} onChange={(e) => cambiar(e.target.value)} /></span></label>
 );
 export const Lados = <T extends string>({ valor, cambiar, opciones, nombre }: { valor: T; cambiar: (v: T) => void; opciones: [T, string][]; nombre: string }) => (
-  <div className="lados" role="group" aria-label={nombre} style={{ gridTemplateColumns: `repeat(${opciones.length}, 1fr)` }}>
+  <div className={`lados ${opciones.length > 3 ? 'cuatro' : ''}`} role="group" aria-label={nombre} style={{ gridTemplateColumns: `repeat(${opciones.length}, 1fr)` }}>
     {opciones.map(([v, t]) => <button type="button" key={v} aria-pressed={v === valor} onClick={() => cambiar(v)}>{t}</button>)}
   </div>
 );

@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { BANCOS, CON_AVISOS, nombreDeBanco } from '../compartido/cuentas';
 import { dinero, leerMonto, leerSaldo, type CuentaVista, type SinCuenta, type TipoCuenta } from '../compartido/dominio';
-import { colorDe } from './colores';
+import { ESTILOS, colorDe, guardarEstilo, leerEstilo, type Estilo } from './colores';
 import { Dialogo, Lados, Monto, aTexto, useEnvio, type Ejecutar } from './Dialogos';
 
 export function Cuentas({ cuentas, sinCuenta, abrir, ejecutar }: { cuentas: CuentaVista[]; sinCuenta: SinCuenta[]; abrir: (id?: string) => void; ejecutar: Ejecutar }) {
+  const [estilo, setEstilo] = useState(leerEstilo), [eligiendo, setEligiendo] = useState(false);
   if (!cuentas.length) return (
     <section className="cuentas invitacion">
       <h2>¿Cuánto tienes ahora?</h2>
@@ -17,7 +18,7 @@ export function Cuentas({ cuentas, sinCuenta, abrir, ejecutar }: { cuentas: Cuen
   const duda = sinCuenta[0];
   return (
     <section className="cuentas">
-      <div className="titulo"><h2>Mis cuentas</h2><button className="enlace" onClick={() => abrir()}>Agregar</button></div>
+      <div className="titulo"><h2>Mis cuentas</h2><span><button className="enlace" onClick={() => setEligiendo(true)}>Estilo</button><button className="enlace" onClick={() => abrir()}>Agregar</button></span></div>
       <dl className={`cifras ${ahorro.length && tarjetas.length ? 'tres' : 'dos'}`}>
         <div><dt>{ahorro.length ? 'Para gastar' : 'Tienes'}</dt><dd className={tienes < 0 ? 'sale' : 'entra'}>{dinero(tienes)}</dd></div>
         {ahorro.length > 0 && <div><dt>Ahorro e inversión</dt><dd>{dinero(suma(ahorro))}</dd></div>}
@@ -29,17 +30,32 @@ export function Cuentas({ cuentas, sinCuenta, abrir, ejecutar }: { cuentas: Cuen
           <button key={c.id} onClick={() => ejecutar('POST', `/cuentas/${c.id}/terminaciones`, { terminacion: duda.terminacion }, `Listo, ${duda.terminacion} es ${c.nombre}`)}>{c.nombre}</button>
         ))}<button onClick={() => abrir()}>Es otra</button></div>
       </div>}
-      <ul className="billetera">{cuentas.map((c) => {
-        const color = colorDe(c), deuda = c.tipo === 'credito' && c.actual < 0;
-        return <li key={c.id}><button className={`mov ${color.className}`} style={color.style} onClick={() => abrir(c.id)}>
-          <span><b>{c.nombre}</b><small>{[deuda ? 'Deuda de tarjeta' : c.tipo === 'credito' ? 'Tarjeta de crédito' : c.nombre !== c.banco && c.banco, c.yape && 'con Yape', c.automatico && 'se guarda solo', c.ahorro && !c.automatico && (c.nombre !== c.banco ? 'ahorro o inversión' : 'Ahorro o inversión')].filter(Boolean).join(', ') || (c.tipo === 'efectivo' ? 'Lo que llevas contigo' : 'Cuenta')}</small></span>
-          <span><b className={c.actual < 0 ? 'sale' : ''}>{dinero(deuda ? -c.actual : c.actual)}</b>
-            <small>{[c.tipo === 'credito' && !deuda && 'a favor', c.linea !== null && (c.linea + c.actual >= 0 ? `${dinero(c.linea + c.actual)} libres` : 'línea superada')].filter(Boolean).join(', ')}</small></span>
-        </button></li>;
-      })}</ul>
+      <Lista cuentas={cuentas} estilo={estilo} abrir={abrir} />
+      {eligiendo && <ElegirEstilo cuentas={cuentas} valor={estilo} cambiar={(x) => { setEstilo(x); guardarEstilo(x); }} cerrar={() => setEligiendo(false)} />}
     </section>
   );
 }
+
+function Lista({ cuentas, estilo, abrir }: { cuentas: CuentaVista[]; estilo: Estilo; abrir: (id: string) => void }) {
+  return <ul className={`billetera ${estilo}`}>{cuentas.map((c) => {
+    const color = colorDe(c), deuda = c.tipo === 'credito' && c.actual < 0;
+    return <li key={c.id}><button className={`mov ${color.className}`} style={color.style} onClick={() => abrir(c.id)}>
+      <i className="ficha" />
+      <span><b>{c.nombre}</b><small>{[deuda ? 'Deuda de tarjeta' : c.tipo === 'credito' ? 'Tarjeta de crédito' : c.nombre !== c.banco && c.banco, c.yape && 'con Yape', c.automatico && 'se guarda solo', c.ahorro && !c.automatico && (c.nombre !== c.banco ? 'ahorro o inversión' : 'Ahorro o inversión')].filter(Boolean).join(', ') || (c.tipo === 'efectivo' ? 'Lo que llevas contigo' : 'Cuenta')}</small></span>
+      <span><b className={c.actual < 0 ? 'sale' : ''}>{dinero(deuda ? -c.actual : c.actual)}</b>
+        <small>{[c.tipo === 'credito' && !deuda && 'a favor', c.linea !== null && (c.linea + c.actual >= 0 ? `${dinero(c.linea + c.actual)} libres` : 'línea superada')].filter(Boolean).join(', ')}</small></span>
+    </button></li>;
+  })}</ul>;
+}
+
+const ElegirEstilo = ({ cuentas, valor, cambiar, cerrar }: { cuentas: CuentaVista[]; valor: Estilo; cambiar: (e: Estilo) => void; cerrar: () => void }) => (
+  <Dialogo titulo="Estilo de las cuentas" cerrar={cerrar}>
+    <Lados nombre="Estilo" valor={valor} cambiar={cambiar} opciones={ESTILOS} />
+    <div className="muestra" inert><Lista cuentas={cuentas.slice(0, 4)} estilo={valor} abrir={() => {}} /></div>
+    <p className="nota">Se guarda solo en este dispositivo.</p>
+    <footer><button className="boton" onClick={cerrar}>Listo</button></footer>
+  </Dialogo>
+);
 
 const igual = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 const TIPOS: [TipoCuenta, string][] = [['debito', 'Cuenta'], ['credito', 'Crédito'], ['efectivo', 'Efectivo']];

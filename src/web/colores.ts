@@ -15,3 +15,13 @@ export function colorDe(c: Pick<CuentaVista, 'tipo' | 'banco' | 'yape'>): { clas
   if (!color) return { className: 'banco neutro' };
   return { className: `banco ${c.yape && c.banco !== 'Yape' ? 'mitad' : ''}`, style: { '--base': color[0], '--franja': color[1], '--texto': color[2] ?? '#fff', '--yape': COLORES.Yape![0], '--yape-franja': COLORES.Yape![1] } as CSSProperties };
 }
+
+export const ESTILOS = [['tarjetas', 'Tarjetas'], ['mosaico', 'Mosaico'], ['fichas', 'Lista'], ['bolsillo', 'Billetera']] as [Estilo, string][];
+export type Estilo = 'tarjetas' | 'mosaico' | 'fichas' | 'bolsillo';
+const LLAVE = 'brotea-estilo-cuentas';
+
+/** Cómo se ven las cuentas. Es un gusto de cada dispositivo, así que no va al servidor. */
+export function leerEstilo(): Estilo {
+  try { const v = localStorage.getItem(LLAVE); return ESTILOS.find(([e]) => e === v)?.[0] ?? 'tarjetas'; } catch { return 'tarjetas'; }
+}
+export const guardarEstilo = (e: Estilo) => { try { localStorage.setItem(LLAVE, e); } catch { /* sin almacenamiento: dura hasta cerrar la página */ } };
