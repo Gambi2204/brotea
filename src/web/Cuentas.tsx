@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { BANCOS, CON_AVISOS, nombreDeBanco } from '../compartido/cuentas';
 import { dinero, leerMonto, leerSaldo, type CuentaVista, type SinCuenta, type TipoCuenta } from '../compartido/dominio';
+import { colorDe } from './colores';
 import { Dialogo, Lados, Monto, aTexto, useEnvio, type Ejecutar } from './Dialogos';
 
 export function Cuentas({ cuentas, sinCuenta, abrir, ejecutar }: { cuentas: CuentaVista[]; sinCuenta: SinCuenta[]; abrir: (id?: string) => void; ejecutar: Ejecutar }) {
@@ -28,12 +29,12 @@ export function Cuentas({ cuentas, sinCuenta, abrir, ejecutar }: { cuentas: Cuen
           <button key={c.id} onClick={() => ejecutar('POST', `/cuentas/${c.id}/terminaciones`, { terminacion: duda.terminacion }, `Listo, ${duda.terminacion} es ${c.nombre}`)}>{c.nombre}</button>
         ))}<button onClick={() => abrir()}>Es otra</button></div>
       </div>}
-      <ul className="lista">{cuentas.map((c) => {
-        const deuda = c.tipo === 'credito' && c.actual < 0;
-        return <li key={c.id}><button className="mov" onClick={() => abrir(c.id)}>
-          <span><b>{c.nombre}</b><small>{[c.tipo === 'credito' ? 'Tarjeta de crédito' : c.nombre !== c.banco && c.banco, c.yape && 'con Yape', c.automatico && 'se guarda solo', c.ahorro && !c.automatico && (c.nombre !== c.banco ? 'ahorro o inversión' : 'Ahorro o inversión')].filter(Boolean).join(', ') || (c.tipo === 'efectivo' ? 'Lo que llevas contigo' : 'Cuenta')}</small></span>
+      <ul className="billetera">{cuentas.map((c) => {
+        const color = colorDe(c), deuda = c.tipo === 'credito' && c.actual < 0;
+        return <li key={c.id}><button className={`mov ${color.className}`} style={color.style} onClick={() => abrir(c.id)}>
+          <span><b>{c.nombre}</b><small>{[deuda ? 'Deuda de tarjeta' : c.tipo === 'credito' ? 'Tarjeta de crédito' : c.nombre !== c.banco && c.banco, c.yape && 'con Yape', c.automatico && 'se guarda solo', c.ahorro && !c.automatico && (c.nombre !== c.banco ? 'ahorro o inversión' : 'Ahorro o inversión')].filter(Boolean).join(', ') || (c.tipo === 'efectivo' ? 'Lo que llevas contigo' : 'Cuenta')}</small></span>
           <span><b className={c.actual < 0 ? 'sale' : ''}>{dinero(deuda ? -c.actual : c.actual)}</b>
-            <small>{deuda ? 'de deuda' : c.tipo === 'credito' ? 'a favor' : ''}{c.linea !== null && `, ${c.linea + c.actual >= 0 ? `${dinero(c.linea + c.actual)} libres` : 'línea superada'}`}</small></span>
+            <small>{[c.tipo === 'credito' && !deuda && 'a favor', c.linea !== null && (c.linea + c.actual >= 0 ? `${dinero(c.linea + c.actual)} libres` : 'línea superada')].filter(Boolean).join(', ')}</small></span>
         </button></li>;
       })}</ul>
     </section>

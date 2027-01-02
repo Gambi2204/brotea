@@ -72,6 +72,8 @@ nav em { font-style: normal; font-size: 13px; background: var(--cantuta); color:
 .par { margin: 14px 0 20px } .par li { display: grid; padding: 12px 0 } .par small { color: var(--suave); font-size: 14px }
 .pasos { margin: 0 0 12px; padding-inline-start: 22px; display: grid; gap: 14px } .pasos .boton { display: flex; margin-top: 8px }
 .cuentas { margin-bottom: 30px } .cuentas .cifras { margin: 8px 0 10px } .cifras.dos { grid-template-columns: 1fr 1fr } .cuentas dd { font-size: 24px }
+.banco { --fondo-banco: linear-gradient(105deg, var(--base) calc(100% - 22px), var(--franja) 0) } .banco.mitad { --fondo-banco: linear-gradient(105deg, var(--base) 50%, var(--franja) 0 calc(50% + 8px), var(--yape) 0 calc(100% - 22px), var(--yape-franja) 0) } .banco.neutro { --fondo-banco: var(--campo); --texto: var(--tinta) }
+.billetera { display: grid; gap: 10px } .billetera .mov { background: var(--fondo-banco); color: var(--texto); box-shadow: inset 0 0 0 1px light-dark(transparent, #ffffff24); border-radius: 14px; padding: 13px 36px 13px 16px; min-height: 70px; align-items: center } .billetera .mov :is(small, .sale) { color: inherit }
 .invitacion { background: var(--campo); border-radius: 16px; padding: 18px } .invitacion h2 { margin-bottom: 6px }
 .duda { background: var(--campo); border-radius: 16px; padding: 14px 16px; margin: 6px 0 10px } .duda p { margin: 0 } .duda .opciones { margin: 10px 0 0 } .duda .opciones button { background: var(--fondo); min-height: 44px } .opciones .volver { background: none; color: var(--suave) }
 .tarjeta { margin-bottom: 32px } .grande { font-size: 52px; font-weight: 700; margin: 10px 0 6px }
